@@ -74,27 +74,12 @@ namespace HS2SandboxPlugin
             var dirInfo = new DirectoryInfo(folderPath);
             foreach (var file in dirInfo.GetFiles())
             {
-                if (string.Equals(file.Name, PoseLinkManifest.FileName, StringComparison.OrdinalIgnoreCase))
-                    continue;
                 var item = TryLoadPoseItem(file);
                 if (item == null) continue;
                 string rel = item.RelativePath(PoseRootPath);
                 if (!string.IsNullOrEmpty(rel))
                     seen.Add(rel);
                 items.Add(item);
-            }
-
-            if (PoseLinkManifest.TryLoad(folderPath, out var links))
-            {
-                foreach (var linkRel in links)
-                {
-                    if (string.IsNullOrEmpty(linkRel) || seen.Contains(linkRel))
-                        continue;
-                    var linkItem = TryCreateLinkItem(linkRel);
-                    if (linkItem == null) continue;
-                    seen.Add(linkRel);
-                    items.Add(linkItem);
-                }
             }
 
             return items;

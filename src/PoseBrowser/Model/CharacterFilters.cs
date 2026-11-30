@@ -38,7 +38,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
             s = !string.IsNullOrEmpty(name) && _byName.TryGetValue(name, out var remembered) ? remembered.Clone() : Shared.Clone();
             _live[dicKey] = s;
             _liveNames[dicKey] = name ?? "";
-            if (!string.IsNullOrEmpty(name)) _byName[name] = s;
+            if (!string.IsNullOrEmpty(name)) _byName[name!] = s;
             return s;
         }
 
@@ -46,7 +46,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
         {
             _live[dicKey] = s;
             _liveNames[dicKey] = name ?? "";
-            if (!string.IsNullOrEmpty(name)) _byName[name] = s;
+            if (!string.IsNullOrEmpty(name)) _byName[name!] = s;
         }
 
         public void Activate(int dicKey, string name)

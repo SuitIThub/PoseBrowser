@@ -256,18 +256,13 @@ namespace HS2SandboxPlugin
                 return ClampDisplayFilterMode(mode);
 
             if (TryParseBool(obj, legacyBoolKey, out bool legacy) && legacy)
-                return (int)PoseDisplayFilterMode.Exclude;
+                return 1;
 
-            return (int)PoseDisplayFilterMode.Off;
+            return 0;
         }
 
         private static int ClampDisplayFilterMode(int mode) =>
-            mode switch
-            {
-                (int)PoseDisplayFilterMode.Exclude => (int)PoseDisplayFilterMode.Exclude,
-                (int)PoseDisplayFilterMode.IncludeOnly => (int)PoseDisplayFilterMode.IncludeOnly,
-                _ => (int)PoseDisplayFilterMode.Off
-            };
+            mode == 1 || mode == 2 ? mode : 0; // 0 off, 1 exclude, 2 include only
 
         private static bool TryParseBool(string json, string key, out bool value)
         {
