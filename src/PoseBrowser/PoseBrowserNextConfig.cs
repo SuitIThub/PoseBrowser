@@ -8,12 +8,15 @@ namespace HS2SandboxPlugin.PoseBrowserNext
         public const string Section = "Pose Browser Next";
 
         public static ConfigEntry<bool>? KitPreview;
+        public static ConfigEntry<bool>? NgwPoseButtonRedirect;
 
         public static void Register(ConfigFile cfg)
         {
             if (KitPreview != null) return;
             KitPreview = cfg.Bind(Section, "Debug: show kit preview", false,
                 "Shows a window with every UI widget in the three styles (for checking the look). Off for normal use.");
+            NgwPoseButtonRedirect = cfg.Bind(Section, "NGW pose button opens PoseBrowser", true,
+                "When NextGen Workspace is installed, its Poses button in the side bar opens this Pose Browser instead of Global Search.");
         }
     }
 }
