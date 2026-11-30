@@ -10,5 +10,6 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         public void Draw(Rect r) => Widgets.Empty(r, "sliders-horizontal", "Inspector");
         public void DrawFloatingStash() { }
         public void ToggleFloatingStash() { }
+        public void ShowSelection() { }
     }
 }
