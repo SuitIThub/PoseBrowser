@@ -14,9 +14,17 @@ namespace HS2SandboxPlugin
     public static class PoseBrowserExternalApi
     {
         /// <summary>Live Pose Browser window; set while the window component exists.</summary>
-        internal static PoseBrowserWindow? ActiveInstance { get; set; }
+        internal static HS2SandboxPlugin.PoseBrowserNext.Ui.PoseBrowserController? ActiveInstance { get; set; }
 
         /// <summary>True when a Pose Browser window is alive and able to service apply requests.</summary>
+        /// <summary>True while the Pose Browser window is open.</summary>
+        public static bool IsVisible => HS2SandboxPlugin.PoseBrowserNext.PoseBrowserNextApi.IsVisible;
+
+        /// <summary>Open or close the Pose Browser window (keeps the toolbar button in sync).</summary>
+        public static void SetVisible(bool visible) => HS2SandboxPlugin.PoseBrowserNext.PoseBrowserNextApi.SetVisible(visible);
+
+        public static void ToggleVisible() => HS2SandboxPlugin.PoseBrowserNext.PoseBrowserNextApi.ToggleVisible();
+
         public static bool IsAvailable => ActiveInstance != null || PoseBrowserHostService.IsReady;
 
         /// <summary>

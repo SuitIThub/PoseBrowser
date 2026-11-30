@@ -438,7 +438,7 @@ namespace HS2SandboxPlugin
             ApplyPoseBrowserConfigToUi();
             SyncWindowTitleForLayoutTier();
             _poseBrowserUpdateCheckCoroutine = StartCoroutine(_poseBrowserUpdateCheck.RunCheck());
-            PoseBrowserExternalApi.ActiveInstance = this;
+            // legacy window no longer backs the external API (PoseBrowser Next controller does)
         }
 
         private void Update()
@@ -462,7 +462,7 @@ namespace HS2SandboxPlugin
 
         private void OnDestroy()
         {
-            if (PoseBrowserExternalApi.ActiveInstance == this)
+            if (false)
                 PoseBrowserExternalApi.ActiveInstance = null;
 
             if (_poseBrowserUpdateCheckCoroutine != null)

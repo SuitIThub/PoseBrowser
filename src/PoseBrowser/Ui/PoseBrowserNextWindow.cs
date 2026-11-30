@@ -51,6 +51,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             windowRect = new Rect(o.X, o.Y, o.W, o.H);
             ClampToScreen();
             PoseBrowserNextApi.Window = this;
+            PoseBrowserExternalApi.ActiveInstance = C;
             _started = true;
             C.StartScan();
         }
@@ -101,6 +102,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         {
             if (_started) C.FlushSaves();
             if (PoseBrowserNextApi.Window == this) PoseBrowserNextApi.Window = null;
+            if (_started && PoseBrowserExternalApi.ActiveInstance == C) PoseBrowserExternalApi.ActiveInstance = null;
         }
 
         private void Hotkeys()
