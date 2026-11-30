@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pure-logic tests for PoseBrowser Next (Model/, Layout/, Ui/Style/). No game assemblies. -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>PoseBrowser.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\PoseBrowser\Model\**\*.cs" LinkBase="Linked\Model" />
+    <Compile Include="..\..\src\PoseBrowser\Layout\**\*.cs" LinkBase="Linked\Layout" />
+    <Compile Include="..\..\src\PoseBrowser\Ui\Style\**\*.cs" LinkBase="Linked\Style" />
+  </ItemGroup>
+</Project>

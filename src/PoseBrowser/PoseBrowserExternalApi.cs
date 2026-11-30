@@ -61,52 +61,6 @@ namespace HS2SandboxPlugin
         /// <summary>Pose library root (<c>UserData/studio/pose</c>), if host is ready.</summary>
         public static string? GetPoseRoot() => PoseBrowserHostService.PoseRoot;
 
-        /// <summary>
-        /// Stage 5a: restrict Pose Browser grid to AI search hit paths (relative or absolute).
-        /// Requires an alive window. Pass null/empty to clear.
-        /// </summary>
-        public static bool TrySetAiSearchResults(IEnumerable<string>? paths)
-        {
-            if (ActiveInstance == null)
-                return false;
-            ActiveInstance.SetAiSearchResults(paths);
-            return true;
-        }
-
-        /// <summary>Clear AI search allowlist filter.</summary>
-        public static bool TryClearAiSearchResults()
-        {
-            if (ActiveInstance == null)
-                return false;
-            ActiveInstance.ClearAiSearchResults();
-            return true;
-        }
-
-        /// <summary>True when AI search filter is active on the live window.</summary>
-        public static bool IsAiSearchActive =>
-            ActiveInstance != null && ActiveInstance.AiSearchActive;
-
-        /// <summary>
-        /// Show a temporary AI link-folder of existing library poses (references only).
-        /// Paths may be absolute or library-relative.
-        /// </summary>
-        public static bool TryShowAiLinkFolder(IEnumerable<string>? paths, string? title = null)
-        {
-            if (ActiveInstance == null)
-                return false;
-            ActiveInstance.ShowAiLinkFolder(paths, title);
-            return true;
-        }
-
-        /// <summary>Clear the temporary AI link-folder view.</summary>
-        public static bool TryClearAiLinkFolder()
-        {
-            if (ActiveInstance == null)
-                return false;
-            ActiveInstance.ClearAiLinkFolder();
-            return true;
-        }
-
         /// <summary>Absolute file paths of checkbox-selected library poses (alive window only).</summary>
         public static bool TryGetSelectedPoseAbsolutePaths(out IReadOnlyList<string> paths)
         {
