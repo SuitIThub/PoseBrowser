@@ -19,6 +19,7 @@ namespace HS2SandboxPlugin
         {
             SandboxServices.Initialize(Logger, Config);
             PoseBrowserConfig.Register(Config);
+            HS2SandboxPlugin.PoseBrowserNext.PoseBrowserNextConfig.Register(Config);
             PePoseCompatService.Initialize(Config);
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded");
         }
@@ -29,6 +30,7 @@ namespace HS2SandboxPlugin
             PoseBrowserWikiRegistration.TryRegister(Logger);
 
             var gui = gameObject.AddComponent<SandboxGUI>();
+            gameObject.AddComponent<HS2SandboxPlugin.PoseBrowserNext.Ui.KitPreviewWindow>();
             gui.RegisterWindow(SandboxWindowKeys.PoseBrowser, gameObject.AddComponent<PoseBrowserWindow>(), initialVisible: false);
 
             _icon = ToolbarIconLoader.LoadPng("pose-icon.png");
