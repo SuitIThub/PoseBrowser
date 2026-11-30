@@ -31,7 +31,8 @@ namespace HS2SandboxPlugin
 
             var gui = gameObject.AddComponent<SandboxGUI>();
             gameObject.AddComponent<HS2SandboxPlugin.PoseBrowserNext.Ui.KitPreviewWindow>();
-            gui.RegisterWindow(SandboxWindowKeys.PoseBrowser, gameObject.AddComponent<PoseBrowserWindow>(), initialVisible: false);
+            gui.RegisterWindow(SandboxWindowKeys.PoseBrowser, gameObject.AddComponent<HS2SandboxPlugin.PoseBrowserNext.Ui.PoseBrowserNextWindow>(), initialVisible: false);
+            HS2SandboxPlugin.PoseBrowserNext.PoseBrowserNextApi.Gui = gui;
 
             _icon = ToolbarIconLoader.LoadPng("pose-icon.png");
             _toolbarToggle = CustomToolbarButtons.AddLeftToolbarToggle(

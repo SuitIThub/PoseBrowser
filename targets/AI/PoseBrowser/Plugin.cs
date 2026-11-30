@@ -34,7 +34,8 @@ namespace HS2SandboxPlugin
 
             _gui = gameObject.AddComponent<SandboxGUI>();
             gameObject.AddComponent<HS2SandboxPlugin.PoseBrowserNext.Ui.KitPreviewWindow>();
-            var pbWindow = gameObject.AddComponent<PoseBrowserWindow>();
+            var pbWindow = gameObject.AddComponent<HS2SandboxPlugin.PoseBrowserNext.Ui.PoseBrowserNextWindow>();
+            HS2SandboxPlugin.PoseBrowserNext.PoseBrowserNextApi.Gui = _gui;
             _gui.RegisterWindow(SandboxWindowKeys.PoseBrowser, pbWindow, initialVisible: false);
 
             // Heelz Control window — wired up to PoseBrowser's tag list
