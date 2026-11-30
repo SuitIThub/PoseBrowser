@@ -12,6 +12,17 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="$(AssetsRoot)pb-icons.png">
+      <LogicalName>$(AssemblyName).pb-icons.png</LogicalName>
+      <Link>pb-icons.png</Link>
+    </EmbeddedResource>
+    <EmbeddedResource Include="$(AssetsRoot)pb-icons.json">
+      <LogicalName>$(AssemblyName).pb-icons.json</LogicalName>
+      <Link>pb-icons.json</Link>
+    </EmbeddedResource>
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="$(AssetsRoot)pose-icon.png" CopyToOutputDirectory="Always" Link="pose-icon.png" />
     <EmbeddedResource Include="$(AssetsRoot)pose-icon.png">
       <LogicalName>$(AssemblyName).pose-icon.png</LogicalName>
