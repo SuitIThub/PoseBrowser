@@ -1,0 +1,284 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace HS2SandboxPlugin.PoseBrowserNext.Model
+{
+    public sealed class PoseEntry
+    {
+        public string FullPath = "";
+        public string RelPath = "";
+        public string Name = "";
+        public bool IsPng;
+        public int DataPosition;
+        public int ThumbWidth, ThumbHeight;
+        public long ModifiedTicks, CreatedTicks, Size;
+
+        /// <summary>Thumbnail aspect (w/h); 1 when unknown.</summary>
+        public float Aspect => ThumbWidth > 0 && ThumbHeight > 0 ? ThumbWidth / (float)ThumbHeight : 1f;
+    }
+
+    /// <summary>Library scan on a worker thread with a persistent cache (spec §8): unchanged files (size + mtime)
+    /// are not reopened. Results reach the main thread through <see cref="Poll"/>.</summary>
+    public sealed class LibraryIndex
+    {
+        public const string BackupFolder = "!_AutoBackup";
+        private const string CacheMagic = "PBIDX";
+        private const int CacheVersion = 1;
+
+        private readonly string _root;
+        private readonly string _cachePath;
+        private readonly object _lock = new object();
+        private List<PoseEntry> _snapshot = new List<PoseEntry>();
+        private List<PoseEntry>? _pending;
+
+        public LibraryIndex(string root, string cachePath)
+        {
+            _root = Path.GetFullPath(root);
+            _cachePath = cachePath;
+        }
+
+        public string Root => _root;
+
+        public IReadOnlyList<PoseEntry> Snapshot => _snapshot;
+
+        /// <summary>Incremented every time the snapshot changes.</summary>
+        public int Version { get; private set; }
+
+        public bool Scanning { get; private set; }
+
+        public int LastScanHeaderReads { get; private set; }
+
+        /// <summary>Raised from <see cref="Poll"/> / Notify* on the caller's (main) thread.</summary>
+        public event Action? Changed;
+
+        public Task<IReadOnlyList<PoseEntry>> ScanAsync(CancellationToken ct)
+        {
+            Scanning = true;
+            return Task.Run(() =>
+            {
+                try
+                {
+                    var list = ScanNow(ct);
+                    lock (_lock) _pending = list;
+                    return (IReadOnlyList<PoseEntry>)list;
+                }
+                finally
+                {
+                    Scanning = false;
+                }
+            }, ct);
+        }
+
+        /// <summary>Main thread: adopt a finished background scan.</summary>
+        public void Poll()
+        {
+            List<PoseEntry>? p;
+            lock (_lock)
+            {
+                p = _pending;
+                _pending = null;
+            }
+            if (p == null) return;
+            _snapshot = p;
+            Version++;
+            Changed?.Invoke();
+        }
+
+        public void NotifyChanged(string fullPath)
+        {
+            var e = ReadEntry(Path.GetFullPath(fullPath));
+            var list = new List<PoseEntry>(_snapshot);
+            list.RemoveAll(x => SamePath(x.FullPath, fullPath));
+            if (e != null) list.Add(e);
+            Replace(list);
+        }
+
+        public void NotifyRemoved(string fullPath)
+        {
+            var list = new List<PoseEntry>(_snapshot);
+            if (list.RemoveAll(x => SamePath(x.FullPath, fullPath)) > 0) Replace(list);
+        }
+
+        public void NotifyMoved(string oldFull, string newFull)
+        {
+            var list = new List<PoseEntry>(_snapshot);
+            list.RemoveAll(x => SamePath(x.FullPath, oldFull) || SamePath(x.FullPath, newFull));
+            var e = ReadEntry(Path.GetFullPath(newFull));
+            if (e != null) list.Add(e);
+            Replace(list);
+        }
+
+        /// <summary>A folder was renamed/moved: re-read everything below it (cheap, cached headers).</summary>
+        public void NotifyFolderChanged()
+        {
+            Replace(ScanNow(CancellationToken.None));
+        }
+
+        private void Replace(List<PoseEntry> list)
+        {
+            _snapshot = list;
+            Version++;
+            SaveCache(list);
+            Changed?.Invoke();
+        }
+
+        private List<PoseEntry> ScanNow(CancellationToken ct)
+        {
+            var cache = LoadCache();
+            var result = new List<PoseEntry>();
+            int reads = 0;
+            if (Directory.Exists(_root))
+            {
+                foreach (var file in EnumerateFiles(_root))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    FileInfo fi;
+                    try { fi = new FileInfo(file); } catch (Exception) { continue; }
+                    string rel = Rel(fi.FullName);
+                    if (cache.TryGetValue(rel, out var cached) && cached.Size == fi.Length && cached.ModifiedTicks == fi.LastWriteTimeUtc.Ticks)
+                    {
+                        cached.FullPath = fi.FullName;
+                        result.Add(cached);
+                        continue;
+                    }
+                    reads++;
+                    var e = ReadEntry(fi.FullName, fi);
+                    if (e != null) result.Add(e);
+                }
+            }
+            LastScanHeaderReads = reads;
+            SaveCache(result);
+            return result;
+        }
+
+        private IEnumerable<string> EnumerateFiles(string dir)
+        {
+            string[] files, dirs;
+            try
+            {
+                files = Directory.GetFiles(dir);
+                dirs = Directory.GetDirectories(dir);
+            }
+            catch (Exception)
+            {
+                yield break;
+            }
+            foreach (var f in files)
+            {
+                string ext = Path.GetExtension(f);
+                if (ext.Equals(".png", StringComparison.OrdinalIgnoreCase) || ext.Equals(".dat", StringComparison.OrdinalIgnoreCase))
+                    yield return f;
+            }
+            foreach (var d in dirs)
+            {
+                if (string.Equals(Path.GetFileName(d), BackupFolder, StringComparison.OrdinalIgnoreCase)) continue;
+                foreach (var f in EnumerateFiles(d)) yield return f;
+            }
+        }
+
+        private PoseEntry? ReadEntry(string full, FileInfo? fi = null)
+        {
+            if (!File.Exists(full) || IsInBackup(full)) return null;
+            if (!PoseFileHeader.TryRead(full, out var h)) return null;
+            fi ??= new FileInfo(full);
+            return new PoseEntry
+            {
+                FullPath = fi.FullName,
+                RelPath = Rel(fi.FullName),
+                Name = h.Name ?? "",
+                IsPng = h.IsPng,
+                DataPosition = h.DataPosition,
+                ThumbWidth = h.Width,
+                ThumbHeight = h.Height,
+                ModifiedTicks = fi.LastWriteTimeUtc.Ticks,
+                CreatedTicks = fi.CreationTimeUtc.Ticks,
+                Size = fi.Length
+            };
+        }
+
+        private bool IsInBackup(string full) =>
+            Rel(full).Split('/').Any(s => s.Equals(BackupFolder, StringComparison.OrdinalIgnoreCase));
+
+        public string Rel(string full)
+        {
+            string f = Path.GetFullPath(full);
+            if (f.StartsWith(_root, StringComparison.OrdinalIgnoreCase))
+                f = f.Substring(_root.Length);
+            return f.Replace('\\', '/').TrimStart('/');
+        }
+
+        private static bool SamePath(string a, string b) =>
+            string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
+
+        private Dictionary<string, PoseEntry> LoadCache()
+        {
+            var map = new Dictionary<string, PoseEntry>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                if (!File.Exists(_cachePath)) return map;
+                using var br = new BinaryReader(File.OpenRead(_cachePath), Encoding.UTF8);
+                if (br.ReadString() != CacheMagic || br.ReadInt32() != CacheVersion) return map;
+                int n = br.ReadInt32();
+                for (int i = 0; i < n; i++)
+                {
+                    var e = new PoseEntry
+                    {
+                        RelPath = br.ReadString(),
+                        Name = br.ReadString(),
+                        IsPng = br.ReadBoolean(),
+                        DataPosition = br.ReadInt32(),
+                        ThumbWidth = br.ReadInt32(),
+                        ThumbHeight = br.ReadInt32(),
+                        ModifiedTicks = br.ReadInt64(),
+                        CreatedTicks = br.ReadInt64(),
+                        Size = br.ReadInt64()
+                    };
+                    map[e.RelPath] = e;
+                }
+            }
+            catch (Exception)
+            {
+                map.Clear();
+            }
+            return map;
+        }
+
+        private void SaveCache(List<PoseEntry> list)
+        {
+            try
+            {
+                string tmp = _cachePath + ".tmp";
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(_cachePath))!);
+                using (var bw = new BinaryWriter(File.Create(tmp), Encoding.UTF8))
+                {
+                    bw.Write(CacheMagic);
+                    bw.Write(CacheVersion);
+                    bw.Write(list.Count);
+                    foreach (var e in list)
+                    {
+                        bw.Write(e.RelPath);
+                        bw.Write(e.Name ?? "");
+                        bw.Write(e.IsPng);
+                        bw.Write(e.DataPosition);
+                        bw.Write(e.ThumbWidth);
+                        bw.Write(e.ThumbHeight);
+                        bw.Write(e.ModifiedTicks);
+                        bw.Write(e.CreatedTicks);
+                        bw.Write(e.Size);
+                    }
+                }
+                if (File.Exists(_cachePath)) File.Delete(_cachePath);
+                File.Move(tmp, _cachePath);
+            }
+            catch (Exception)
+            {
+                // cache is an optimisation only
+            }
+        }
+    }
+}

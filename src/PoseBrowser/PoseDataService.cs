@@ -615,56 +615,7 @@ namespace HS2SandboxPlugin
             }
         }
 
-        public static long GetPngSize(Stream st)
-        {
-            if (st == null) return 0;
-            long startPos = st.Position;
-            try
-            {
-                var header = new byte[8];
-                st.Read(header, 0, 8);
-                for (int i = 0; i < 8; i++)
-                {
-                    if (header[i] != PngHeader[i])
-                    {
-                        st.Seek(startPos, SeekOrigin.Begin);
-                        return 0;
-                    }
-                }
-
-                while (true)
-                {
-                    var lenBytes = new byte[4];
-                    st.Read(lenBytes, 0, 4);
-                    Array.Reverse(lenBytes);
-                    int chunkLen = BitConverter.ToInt32(lenBytes, 0);
-
-                    var typeBytes = new byte[4];
-                    st.Read(typeBytes, 0, 4);
-
-                    bool isIend = BitConverter.ToInt32(typeBytes, 0) == IendMagic;
-
-                    if ((long)(chunkLen + 4) > st.Length - st.Position)
-                    {
-                        st.Seek(startPos, SeekOrigin.Begin);
-                        return 0;
-                    }
-                    st.Seek(chunkLen + 4, SeekOrigin.Current);
-
-                    if (isIend)
-                    {
-                        long size = st.Position - startPos;
-                        st.Seek(startPos, SeekOrigin.Begin);
-                        return size;
-                    }
-                }
-            }
-            catch
-            {
-                st.Seek(startPos, SeekOrigin.Begin);
-                return 0;
-            }
-        }
+        public static long GetPngSize(Stream st) => HS2SandboxPlugin.PoseBrowserNext.Model.PoseFileHeader.GetPngSize(st);
 
         public static byte[]? LoadPngBytes(string path)
         {

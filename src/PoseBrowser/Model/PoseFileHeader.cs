@@ -1,0 +1,89 @@
+using System;
+using System.IO;
+
+namespace HS2SandboxPlugin.PoseBrowserNext.Model
+{
+    /// <summary>Reads the cheap parts of a Studio pose file without loading the image or the pose:
+    /// optional leading PNG (size + IHDR dimensions), then <c>【pose】</c>, version, sex, name.</summary>
+    public static class PoseFileHeader
+    {
+        public const string Magic = "【pose】";
+        private static readonly byte[] PngSig = { 137, 80, 78, 71, 13, 10, 26, 10 };
+
+        /// <summary>Byte length of the PNG at the stream's position (0 when there is none). Position is restored.</summary>
+        public static long GetPngSize(Stream st)
+        {
+            if (st == null) return 0;
+            long start = st.Position;
+            try
+            {
+                var head = new byte[8];
+                if (st.Read(head, 0, 8) != 8) return 0;
+                for (int i = 0; i < 8; i++)
+                    if (head[i] != PngSig[i]) return 0;
+                var buf = new byte[8];
+                while (true)
+                {
+                    if (st.Read(buf, 0, 8) != 8) return 0;
+                    int len = (buf[0] << 24) | (buf[1] << 16) | (buf[2] << 8) | buf[3];
+                    bool iend = buf[4] == 'I' && buf[5] == 'E' && buf[6] == 'N' && buf[7] == 'D';
+                    if (len < 0 || len + 4L > st.Length - st.Position) return 0;
+                    st.Seek(len + 4, SeekOrigin.Current);
+                    if (iend) return st.Position - start;
+                }
+            }
+            catch (IOException)
+            {
+                return 0;
+            }
+            finally
+            {
+                st.Seek(start, SeekOrigin.Begin);
+            }
+        }
+
+        public struct Info
+        {
+            public string Name;
+            public bool IsPng;
+            public int DataPosition;
+            public int Width, Height;
+        }
+
+        /// <summary>False when the file is not a readable pose file (e.g. plain PNG, corrupt).</summary>
+        public static bool TryRead(string path, out Info info)
+        {
+            info = default;
+            string ext = Path.GetExtension(path).ToLowerInvariant();
+            if (ext != ".png" && ext != ".dat") return false;
+            try
+            {
+                using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 4096);
+                info.IsPng = ext == ".png";
+                if (info.IsPng)
+                {
+                    long png = GetPngSize(fs);
+                    if (png <= 0) return false;
+                    var ihdr = new byte[24];
+                    if (fs.Read(ihdr, 0, 24) == 24)
+                    {
+                        info.Width = (ihdr[16] << 24) | (ihdr[17] << 16) | (ihdr[18] << 8) | ihdr[19];
+                        info.Height = (ihdr[20] << 24) | (ihdr[21] << 16) | (ihdr[22] << 8) | ihdr[23];
+                    }
+                    fs.Seek(png, SeekOrigin.Begin);
+                    info.DataPosition = (int)png;
+                }
+                using var br = new BinaryReader(fs);
+                if (!string.Equals(br.ReadString(), Magic, StringComparison.Ordinal)) return false;
+                br.ReadInt32();
+                br.ReadInt32();
+                info.Name = br.ReadString();
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is EndOfStreamException || ex is FormatException || ex is ArgumentException)
+            {
+                return false;
+            }
+        }
+    }
+}
