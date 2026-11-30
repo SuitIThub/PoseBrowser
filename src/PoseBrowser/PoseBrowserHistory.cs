@@ -84,17 +84,17 @@ namespace HS2SandboxPlugin
         public static string GetDefaultPath() =>
             PathEx.Combine(Paths.ConfigPath, "com.hs2.sandbox", "pose_browser_history.json");
 
+        public static string GetV2Path() =>
+            PathEx.Combine(Paths.ConfigPath, "com.hs2.sandbox", HS2SandboxPlugin.PoseBrowserNext.Model.HistoryStoreV2.FileName);
+
         public void LoadFromDisk()
         {
             _timelines.Clear();
-            string path = GetDefaultPath();
-            if (!File.Exists(path))
-                return;
-
             try
             {
-                string json = File.ReadAllText(path, Encoding.UTF8);
-                if (!TryParseV1(json, out var timelines))
+                // PoseBrowser Next: gzip v2 file; the legacy json is imported once and never modified.
+                string? json = HS2SandboxPlugin.PoseBrowserNext.Model.HistoryStoreV2.Load(GetV2Path(), GetDefaultPath());
+                if (json == null || !TryParseV1(json, out var timelines))
                     return;
                 foreach (var tl in timelines)
                     _timelines[tl.DicKey] = tl;
@@ -116,16 +116,7 @@ namespace HS2SandboxPlugin
         {
             try
             {
-                string path = GetDefaultPath();
-                string? dir = Path.GetDirectoryName(path);
-                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
-                    Directory.CreateDirectory(dir);
-
-                string json = BuildJsonV1();
-                string tempPath = path + ".tmp";
-                var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-                File.WriteAllText(tempPath, json, utf8);
-                FileEx.CommitTempFile(tempPath, path);
+                HS2SandboxPlugin.PoseBrowserNext.Model.HistoryStoreV2.Save(GetV2Path(), BuildJsonV1());
                 _dirty = false;
             }
             catch (Exception ex)
@@ -133,6 +124,8 @@ namespace HS2SandboxPlugin
                 SandboxServices.Log.LogWarning($"PoseBrowser: Could not save pose history: {ex.Message}");
             }
         }
+
+        public bool IsDirty => _dirty;
 
         public void TrimAllTimelines(int maxEntriesPerCharacter)
         {
