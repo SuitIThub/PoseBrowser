@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Rebuild the PoseBrowser UI as a three-column, performance-first IMGUI window (filter · justified gallery · inspector) with a categorized facet filter, per-character filters, group cards, three style presets, and an optional NGW quick-bar hook.
+**Goal:** Rebuild the PoseBrowser UI as a three-column, performance-first IMGUI window (filter · justified gallery · inspector) with a categorized facet filter, per-character filters, group cards, three style presets, and an optional NGW quick-bar redirect that lives in the PoseBrowser.
 
 **Architecture:** Existing data services in `src/PoseBrowser` (pose files, tags, groups, items, history, stash, apply, ZIP, repair, Heelz, PE) stay and are reused. New pure-logic layers (`Model/`, `Layout/`) are Unity-light and unit-tested; a new `Ui/` layer draws with Rect-based layout (no `GUILayout`) through a small component kit and style tokens. A `PoseBrowserController` owns state and operations; the window only draws and forwards input. The old window partials and `PoseBrowserGridLayout` are deleted at the end.
 
@@ -22,7 +22,8 @@
 - Filter recompute over 10,000 poses < 10 ms (Release build, test machine).
 - Removed: KK target, web module (`src/PoseBrowser.Web`, `src/WebCore` usage by PoseBrowser, `assets/pose-web`, `POSE_WEB`), all AI parts (`PoseBrowserWindow.Index.cs`, `.AiSearch.cs`, `.AiLinkFolder.cs`, `StudioAiInterop.cs`, `PoseLinkManifest.cs` + link items), List/Mini layouts, pagination, update check (`PoseBrowserUpdateCheck.cs`), minimize chip.
 - Icons: Lucide, shipped as a prebuilt PNG atlas embedded in the PoseBrowser DLL (not loaded from NGW). No NGW code is copied into this repo.
-- NGW changes live in `D:/Honey Select/BepInEx/_backup/NextGenWorkspace-src` and are gated by an NGW setting (default on).
+- NGW is **not modified**: the quick-bar redirect is a Harmony patch inside the PoseBrowser, gated by a PoseBrowser setting (default on), so it works with the public NGW.
+- **Before the first in-game test (Task 4) and before Task 19's install**: run `tools/backup-pb-data.ps1` (Task 0) — copies `D:/Honey Select/BepInEx/plugins/HS2-Sandbox/` (all DLLs), `D:/Honey Select/BepInEx/config/com.hs2.sandbox/` (12 MB) and `D:/Honey Select/UserData/studio/pose/` (366 MB) to `D:/Honey Select/BepInEx/_backup/pb-data-<yyyyMMdd-HHmm>/` and prints file counts per source and copy. No in-game test without a fresh backup.
 
 ## Review Focus
 
@@ -58,6 +59,7 @@ src/PoseBrowser/
     Thumbs/ThumbnailCache.cs                                                                  (Task 11)
     PoseBrowserController.cs  state + operations (apply, multi, group, file ops, tags, groups) (Task 10)
     PoseBrowserNextWindow.cs  window shell, header, columns, input eating, hotkeys            (Task 12)
+  Integration/NgwPoseButtonPatch.cs  Harmony redirect of NGW's Poses button                     (Task 18)
     FilterColumn.cs, GalleryView.cs, InspectorSelection.cs, InspectorTabs.cs, Dialogs.cs      (Tasks 13–17)
   (kept, reused) PoseDataService.cs, PoseTagDatabase.cs, PoseGroupDatabase.cs, PoseItemDatabase.cs,
     PoseBrowserItemService.cs, PoseItemTreeAttach.cs, PoseBrowserCharacterApply.cs, PoseBrowserHistory.cs,
@@ -80,10 +82,12 @@ Namespace for new code: `HS2SandboxPlugin.PoseBrowserNext` (sub-namespaces `.Mod
 - Delete: `targets/KK/PoseBrowser/`, `src/PoseBrowser/PoseBrowserWindow.Index.cs`, `PoseBrowserWindow.AiSearch.cs`, `PoseBrowserWindow.AiLinkFolder.cs`, `StudioAiInterop.cs`; remove their call sites in the remaining window code so it still builds
 - Modify: `HS2-Sandbox.sln` (remove KK PoseBrowser, add test project), `nuget.config` (map `xunit*`, `Microsoft.NET.Test.Sdk`, `SkiaSharp*`, `Svg.Skia`, `ShimSkiaSharp`, `Svg.*`, `ExCSS`, `Fizzler` to nuget.org)
 - Create: `tests/PoseBrowser.Tests/PoseBrowser.Tests.csproj` (net472, xUnit 2.x, `UnityEngine.Modules 2018.4.30` compile-only, `<Compile Include="..\..\src\PoseBrowser\Model\**\*.cs;..\..\src\PoseBrowser\Layout\**\*.cs" />`), `tests/PoseBrowser.Tests/SmokeTests.cs`
+- Create: `tools/backup-pb-data.ps1` (see Global Constraints; `robocopy /E` per source, then compare file counts, exit 1 on mismatch)
 - Commit spec + plan already in `docs/superpowers/`.
 
 - [ ] **Step 1:** Make the csproj/sln/nuget changes and deletions above; leave `PoseLinkManifest`/link items for Task 10 removal if they are entangled.
 - [ ] **Step 2:** Write `SmokeTests.Rect_is_usable_in_tests` asserting `new Rect(0,0,10,5).width == 10`.
+- [ ] **Step 2b:** Run `powershell -File tools/backup-pb-data.ps1` once → three sources copied, counts equal.
 - [ ] **Step 3:** Run `dotnet build targets/HS2/PoseBrowser -c Release` and same for KKS, AI → `0 Fehler`/`0 Error(s)`. Run `dotnet test tests/PoseBrowser.Tests` → 1 passed.
 - [ ] **Step 4:** Commit `chore: drop KK/web/AI from PoseBrowser, add test project`.
 
@@ -142,7 +146,7 @@ Namespace for new code: `HS2SandboxPlugin.PoseBrowserNext` (sub-namespaces `.Mod
 
 - [ ] **Step 1:** Implement; text styles come from one cached `GUIStyle` per (size, bold) created once.
 - [ ] **Step 2:** `KitPreviewWindow` shows every widget in all three presets side by side (preset switcher + accent picker at top).
-- [ ] **Step 3:** Build HS2, copy DLL to the game, enable `Show kit preview`, verify visually: every widget renders in all three presets, hover/press states visible, menu closes on outside click, tooltip follows mouse, scroll thumb drags. Note results in the commit message.
+- [ ] **Step 3:** Run `tools/backup-pb-data.ps1` (fresh backup), then build HS2, copy DLL to the game, enable `Show kit preview`, verify visually: every widget renders in all three presets, hover/press states visible, menu closes on outside click, tooltip follows mouse, scroll thumb drags. Note results in the commit message.
 - [ ] **Step 4:** Commit `feat(pb): component kit and kit preview window`.
 
 ### Task 5: Tag categories
@@ -302,20 +306,22 @@ Namespace for new code: `HS2SandboxPlugin.PoseBrowserNext` (sub-namespaces `.Mod
 
 - [ ] **Step 1:** Implement. **Step 2:** In game: switch all three presets and two accents live; capture a group thumbnail and see it on the card; export the group to ZIP and import into a new folder — thumbnail survives; run cleanup preview (count shown, cancel changes nothing). Commit `feat(pb): menus, dialogs, settings`.
 
-### Task 18: Public API and NGW quick-bar hook
+### Task 18: Public API and NGW quick-bar redirect (inside PoseBrowser)
 
-**Files (repo):** Modify `src/PoseBrowser/PoseBrowserExternalApi.cs` — add `public static bool IsVisible { get; }`, `public static void SetVisible(bool v)`, `public static void ToggleVisible()` (routes through the plugin's `SandboxGUI` so the toolbar toggle stays in sync).
-**Files (NGW, `D:/Honey Select/BepInEx/_backup/NextGenWorkspace-src`):** Create `NextGenWorkspace/PoseBrowserBridge.cs` (reflection on type `HS2SandboxPlugin.PoseBrowserExternalApi`, cached; `Available`, `IsVisible`, `Toggle()`; failures logged once and treated as unavailable); Modify `WorkspaceTheme.cs` (`public bool qbPoseBrowser = true;` + copy line in `ThemeWindow.cs`), `ThemeWindow.cs` quick-bar section (Kit.Toggle "Poses button opens PoseBrowser", tooltip "When the PoseBrowser plugin is installed; otherwise Global Search"), `QuickBar.cs` Poses slot (`if (t.qbPoseBrowser && PoseBrowserBridge.Available) PoseBrowserBridge.Toggle(); else GlobalSearchBridge.OpenTab("Poses");` and accent state = `PoseBrowserBridge.IsVisible` when hooked).
+**Files:** Modify `src/PoseBrowser/PoseBrowserExternalApi.cs` — add `public static bool IsVisible { get; }`, `public static void SetVisible(bool v)`, `public static void ToggleVisible()` (route through the plugin's `SandboxGUI` so the toolbar toggle stays in sync). Create `src/PoseBrowser/Integration/NgwPoseButtonPatch.cs`. Modify `PoseBrowserConfig.cs` (entry `Integration / NGW pose button opens PoseBrowser`, bool, default true; also shown in Settings, Task 17) and `targets/*/PoseBrowser/Plugin.cs` (call `NgwPoseButtonPatch.TryApply(harmony)` in `Start`, after other plugins loaded).
 
-- [ ] **Step 1:** Implement both sides; NGW build + fixres + install per NGW workflow (backup previous DLL as `_backup/NextGenWorkspace.dll.<tag>-<date>`).
-- [ ] **Step 2:** In game: setting on → Poses button toggles PoseBrowser and lights up while open; setting off → Global Search Poses tab; PoseBrowser DLL removed → Global Search regardless of setting, no errors in log.
-- [ ] **Step 3:** Commit (repo) `feat(pb): visibility API`; NGW ledger entry in `docs/superpowers/ledger/progress.md`.
+**Interfaces:**
+- `static class NgwPoseButtonPatch { static bool Applied { get; } static void TryApply(Harmony h); }` — only if `BepInEx.Bootstrap.Chainloader.PluginInfos` contains `zolteq.nextgenworkspace`; target `AccessTools.TypeByName("NextGenWorkspace.GlobalSearchBridge")` method `OpenTab(string)`; prefix `static bool Prefix(string tab)`: if `tab == "Poses"` and config on → `PoseBrowserExternalApi.ToggleVisible()`; return false; otherwise return true. Missing type/method or patch exception → one warning log, `Applied = false`, no throw.
+- NGW is not modified (spec §7).
+
+- [ ] **Step 1:** Implement. **Step 2:** Run backup script; in game with the **public** NGW (`_backup/NextGenWorkspace.dll.orig-2026-11-18` temporarily installed) and with the current modified NGW: setting on → NGW Poses button toggles the PoseBrowser; setting off → Global Search Poses tab; other NGW buttons (Items, Maps, …) unaffected; log shows no errors. Restore the current NGW DLL afterwards and `cmp` it.
+- [ ] **Step 3:** Commit `feat(pb): visibility API and NGW pose-button redirect`.
 
 ### Task 19: Remove old UI, final build and install
 
 **Files:** Delete `PoseBrowserWindow*.cs` (all remaining partials), `PoseBrowserGridLayout.cs`, `PoseBrowserFilterPresets.cs` UI-only parts (keep its load/save if presets still use it), `PoseBrowserScale.cs`, `PoseBrowserUpdateCheck.cs`, `PoseBrowserVersionInfo` CI notes only if unused; update `wiki/pose-browser/*.md` overview page to describe the new layout (short; screenshots later).
 
 - [ ] **Step 1:** Delete, fix references, build HS2/KKS/AI Release → 0 errors, 0 new warnings in new code. `dotnet test` → all green (perf trait included).
-- [ ] **Step 2:** Back up `D:/Honey Select/BepInEx/plugins/HS2-Sandbox/HS2Sandbox.PoseBrowser.dll` to `D:/Honey Select/BepInEx/_backup/HS2Sandbox.PoseBrowser.dll.pre-next-<date>`, install the new HS2 build, verify with `cmp`.
+- [ ] **Step 2:** Run `tools/backup-pb-data.ps1`. Back up `D:/Honey Select/BepInEx/plugins/HS2-Sandbox/HS2Sandbox.PoseBrowser.dll` to `D:/Honey Select/BepInEx/_backup/HS2Sandbox.PoseBrowser.dll.pre-next-<date>`, install the new HS2 build, verify with `cmp`.
 - [ ] **Step 3:** Full in-game pass of the Review Focus list and the spec §6 behaviours; old DLL swap-back test: install backup, confirm tags/groups/items still load, reinstall new.
 - [ ] **Step 4:** Commit `refactor(pb): remove legacy window`.
