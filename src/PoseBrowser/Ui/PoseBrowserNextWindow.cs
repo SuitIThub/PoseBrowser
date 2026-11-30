@@ -153,9 +153,9 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             Rect all = new Rect(0, 0, windowRect.width, windowRect.height);
             if (Event.current.type == EventType.Repaint)
             {
-                Draw.Rect(new Rect(Kit.S(2), Kit.S(4), all.width, all.height), Kit.Shadow * new Color(1, 1, 1, 0.6f), t.RadiusWindow);
-                Draw.Rect(all, Kit.WindowBg * new Color(1, 1, 1, t.PanelAlpha), t.RadiusWindow);
-                Draw.Outline(all, Kit.Border, t.RadiusWindow, Mathf.Max(1f, t.BorderWidth));
+                Gfx.Rect(new Rect(Kit.S(2), Kit.S(4), all.width, all.height), Kit.Shadow * new Color(1, 1, 1, 0.6f), t.RadiusWindow);
+                Gfx.Rect(all, Kit.WindowBg * new Color(1, 1, 1, t.PanelAlpha), t.RadiusWindow);
+                Gfx.Outline(all, Kit.Border, t.RadiusWindow, Mathf.Max(1f, t.BorderWidth));
             }
             Box rest = all.B();
             Box header = RectCut.CutTop(ref rest, t.HeaderH);
@@ -185,7 +185,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
             Rect titleR = new Rect(r.x + pad, r.y, Kit.S(80), h);
             Icons.Draw(new Rect(titleR.x, r.center.y - Kit.S(9), Kit.S(18), Kit.S(18)), "images", Kit.Accent);
-            Draw.Text(new Rect(titleR.x + Kit.S(24), r.y, Kit.S(60), h), "Poses", Kit.Title, Kit.Text);
+            Gfx.Text(new Rect(titleR.x + Kit.S(24), r.y, Kit.S(60), h), "Poses", Kit.Title, Kit.Text);
 
             // middle: character tabs (p1), undo/redo (p2), column toggles (p3) — overflow into the menu
             float x0 = titleR.x + Kit.S(84), x1 = moreR.x - Kit.S(6);
@@ -258,7 +258,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 }
             }
             if (Event.current.type == EventType.Repaint)
-                Draw.Line(new Rect(r.x, r.yMax - 1, r.width, 1), Kit.Border);
+                Gfx.Line(new Rect(r.x, r.yMax - 1, r.width, 1), Kit.Border);
         }
 
         private readonly List<MenuItem> _overflowMenuItems = new List<MenuItem>();
@@ -359,7 +359,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                     break;
                 case EventType.Repaint:
                     if (hover || GUIUtility.hotControl == id)
-                        Draw.Rect(new Rect(r.center.x - Kit.S(1.5f), r.y + Kit.S(4), Kit.S(3), r.height - Kit.S(8)), Kit.Accent * new Color(1, 1, 1, 0.6f), Kit.S(1.5f));
+                        Gfx.Rect(new Rect(r.center.x - Kit.S(1.5f), r.y + Kit.S(4), Kit.S(3), r.height - Kit.S(8)), Kit.Accent * new Color(1, 1, 1, 0.6f), Kit.S(1.5f));
                     break;
             }
         }
@@ -372,8 +372,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             GUIStyle st = Kit.Small;
             float w = Mathf.Min(all.width - Kit.S(40), Kit.TextWidth(C.LastMessage, st) + Kit.S(24));
             Rect r = new Rect(all.center.x - w * 0.5f, all.yMax - Kit.S(40), w, Kit.S(26));
-            Draw.Rect(r, new Color(0.05f, 0.055f, 0.07f, 0.94f * a), Kit.S(13));
-            Draw.Text(new Rect(r.x + Kit.S(12), r.y, r.width - Kit.S(24), r.height), Kit.Fit(C.LastMessage, st, r.width - Kit.S(24)), st, new Color(1, 1, 1, a));
+            Gfx.Rect(r, new Color(0.05f, 0.055f, 0.07f, 0.94f * a), Kit.S(13));
+            Gfx.Text(new Rect(r.x + Kit.S(12), r.y, r.width - Kit.S(24), r.height), Kit.Fit(C.LastMessage, st, r.width - Kit.S(24)), st, new Color(1, 1, 1, a));
         }
 
         // ------------------------------------------------------------------ window resize (all edges, screen space)
@@ -435,8 +435,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             if (Event.current.type != EventType.Repaint) return;
             float s = Kit.S(10);
             Color c = Kit.TextDim * new Color(1, 1, 1, 0.5f);
-            Draw.Line(new Rect(all.xMax - s, all.yMax - Kit.S(4), s - Kit.S(4), Mathf.Max(1, Kit.S(1))), c);
-            Draw.Line(new Rect(all.xMax - Kit.S(4), all.yMax - s, Mathf.Max(1, Kit.S(1)), s - Kit.S(4)), c);
+            Gfx.Line(new Rect(all.xMax - s, all.yMax - Kit.S(4), s - Kit.S(4), Mathf.Max(1, Kit.S(1))), c);
+            Gfx.Line(new Rect(all.xMax - Kit.S(4), all.yMax - s, Mathf.Max(1, Kit.S(1)), s - Kit.S(4)), c);
         }
 
         private void ClampToScreen()

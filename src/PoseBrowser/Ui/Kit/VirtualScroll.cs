@@ -91,7 +91,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                     break;
                 case EventType.Repaint:
                     bool hot = GUIUtility.hotControl == cid || track.Contains(e.mousePosition);
-                    Draw.Rect(thumb, hot ? Kit.TextDim : Kit.CardHover, barW * 0.5f);
+                    Gfx.Rect(thumb, hot ? Kit.TextDim : Kit.CardHover, barW * 0.5f);
                     break;
             }
         }

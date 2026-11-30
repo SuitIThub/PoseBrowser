@@ -44,14 +44,14 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 GUI.DrawTexture(hueBar, _hue);
                 Vector2 dot = new Vector2(sq.x + s * sq.width, sq.y + (1f - v) * sq.height);
                 float d = Kit.S(10);
-                Ui.Draw.Outline(new Rect(dot.x - d * 0.5f, dot.y - d * 0.5f, d, d), Color.white, d * 0.5f, Kit.S(2));
+                Gfx.Outline(new Rect(dot.x - d * 0.5f, dot.y - d * 0.5f, d, d), Color.white, d * 0.5f, Kit.S(2));
                 float hy = hueBar.y + (1f - h) * hueBar.height;
-                Ui.Draw.Rect(new Rect(hueBar.x - Kit.S(2), hy - Kit.S(1.5f), hueBar.width + Kit.S(4), Kit.S(3)), Color.white, Kit.S(1));
+                Gfx.Rect(new Rect(hueBar.x - Kit.S(2), hy - Kit.S(1.5f), hueBar.width + Kit.S(4), Kit.S(3)), Color.white, Kit.S(1));
             }
 
             Rect row = new Rect(r.x, r.y + sqH + Kit.S(6), r.width, Kit.S(24));
             Rect swatch = new Rect(row.x, row.y, Kit.S(24), row.height);
-            Ui.Draw.Rect(swatch, new Color(c.r, c.g, c.b, 1f), Kit.T.RadiusChip);
+            Gfx.Rect(swatch, new Color(c.r, c.g, c.b, 1f), Kit.T.RadiusChip);
             string fieldId = "pb_hex_" + id;
             bool focused = GUI.GetNameOfFocusedControl() == fieldId;
             string shown = focused && _hexId == id && _hexText != null ? _hexText : ColorUtility.ToHtmlStringRGB(c);

@@ -43,8 +43,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             float y = e.mousePosition.y + Kit.S(18);
             if (y + h > clip.yMax - 2) y = e.mousePosition.y - h - Kit.S(6);
             Rect r = new Rect(x, y, w, h);
-            Draw.Rect(r, new Color(0.06f, 0.065f, 0.08f, 0.96f), Kit.S(6));
-            Draw.Text(new Rect(r.x + Kit.S(7), r.y + Kit.S(5), r.width - Kit.S(14), r.height - Kit.S(10)), _text, st, new Color(0.92f, 0.93f, 0.95f, 1f));
+            Gfx.Rect(r, new Color(0.06f, 0.065f, 0.08f, 0.96f), Kit.S(6));
+            Gfx.Text(new Rect(r.x + Kit.S(7), r.y + Kit.S(5), r.width - Kit.S(14), r.height - Kit.S(10)), _text, st, new Color(0.92f, 0.93f, 0.95f, 1f));
         }
     }
 }

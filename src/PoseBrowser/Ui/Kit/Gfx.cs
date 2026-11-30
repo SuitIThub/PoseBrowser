@@ -6,7 +6,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 {
     /// <summary>Conversions between the engine-free model types and Unity, plus cheap draw primitives.
     /// Rounded rects use Unity's built-in border-radius DrawTexture (2018.3+): one draw call, no textures.</summary>
-    internal static class Draw
+    internal static class Gfx
     {
         public static Color C(this Rgba c) => new Color(c.R, c.G, c.B, c.A);
         public static Color C(this Rgba c, float alphaMul) => new Color(c.R, c.G, c.B, c.A * alphaMul);

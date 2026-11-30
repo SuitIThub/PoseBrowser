@@ -28,8 +28,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         private void DrawWindow(int id)
         {
             Rect all = new Rect(0, 0, _rect.width, _rect.height);
-            Draw.Rect(all, Kit.WindowBg * new Color(1, 1, 1, Kit.T.PanelAlpha), Kit.T.RadiusWindow);
-            Draw.Outline(all, Kit.Border, Kit.T.RadiusWindow, 1f);
+            Gfx.Rect(all, Kit.WindowBg * new Color(1, 1, 1, Kit.T.PanelAlpha), Kit.T.RadiusWindow);
+            Gfx.Outline(all, Kit.Border, Kit.T.RadiusWindow, 1f);
             float y = Kit.S(10), x = Kit.S(12), w = _rect.width - Kit.S(24), rh = Kit.T.RowH;
             Widgets.Label(new Rect(x, y, w, rh), "PoseBrowser kit preview");
             y += rh + 6;
