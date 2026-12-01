@@ -278,10 +278,23 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             return string.Equals(shown, item.DisplayName, StringComparison.Ordinal) ? null : item.DisplayName;
         }
 
+        /// <summary>Names AutoTranslator answered with something that is not a translation: not asked again this session
+        /// (asking again would only get the same answer and rebuild the view every time).</summary>
+        private readonly HashSet<string> _translateRejected = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>Stores an answer; true when the cache changed (the view then needs a rebuild).</summary>
+        private bool TakeTranslation(string source, string result)
+        {
+            _translateQueued.Remove(source);
+            if (_translations.Put(source, result)) return true;
+            if (!TranslationCache.IsUsable(source, result)) _translateRejected.Add(source);
+            return false;
+        }
+
         private void EnqueueTranslation(string s)
         {
             if (!TranslateEnabled || string.IsNullOrEmpty(s) || !TranslationCache.HasCjk(s)) return;
-            if (_translations.TryGet(s, out _)) return;
+            if (_translations.TryGet(s, out _) || _translateRejected.Contains(s)) return;
             if (_translateQueued.Add(s)) _translateQueue.Enqueue(s);
         }
 
@@ -295,11 +308,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 _xuaUpdated = false;
                 foreach (var s in _translateQueued.ToList())
                     if (StudioAutoTranslation.TryGetCached(s, out var t) && !string.Equals(s, t, StringComparison.Ordinal))
-                    {
-                        _translations.Put(s, t);
-                        _translateQueued.Remove(s);
-                        changed = true;
-                    }
+                        changed |= TakeTranslation(s, t);
             }
             while (_translateQueue.Count > 0 && now >= _nextTranslateAt)
             {
@@ -313,11 +322,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 }
                 string r = StudioAutoTranslation.Resolve(s); // sync when XUA has it cached, else queued async
                 if (!string.Equals(r, s, StringComparison.Ordinal))
-                {
-                    _translations.Put(s, r);
-                    _translateQueued.Remove(s);
-                    changed = true;
-                }
+                    changed |= TakeTranslation(s, r);
             }
             if (changed)
             {

@@ -52,6 +52,15 @@ namespace PoseBrowser.Tests
         }
 
         [Fact]
+        public void Put_reports_whether_it_stored()
+        {
+            var c = new TranslationCache(_file);
+            Assert.False(c.Put("01_おいで", "01_ おいで"));
+            Assert.True(c.Put("寝る", "Sleep"));
+            Assert.False(c.Put("寝る", "Sleep")); // unchanged
+        }
+
+        [Fact]
         public void Whitespace_only_change_not_stored()
         {
             var c = new TranslationCache(_file);

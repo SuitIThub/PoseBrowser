@@ -77,6 +77,13 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Integration.Capture
 
         public IEnumerable<OCIChar> Characters => _chars.Select(c => c.Oci);
 
+        /// <summary>Puts one character's eye mode and look target back to the snapshot (eyes-to-camera off).</summary>
+        public void RestoreEyesOf(OCIChar oci)
+        {
+            foreach (var c in _chars)
+                if (c.Touched && ReferenceEquals(c.Oci, oci)) EyeTarget.Restore(oci, c.Eyes);
+        }
+
         public static void SetVisible(OCIChar oci, bool visible)
         {
             try { oci.treeNodeObject?.SetVisible(visible); }

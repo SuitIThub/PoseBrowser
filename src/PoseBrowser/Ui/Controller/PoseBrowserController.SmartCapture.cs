@@ -297,6 +297,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             try
             {
                 snap ??= TakeSnapshot(selected);
+                CleanupCaptureItems(); // a main item the preview loaded must not show up in the first shots
                 int gen = SmartGeneration;
                 int groupNo = 0, groupCount = jobs.Count(j => j.Job.IsGroup);
                 foreach (var sj in jobs)
@@ -322,7 +323,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                         while (wait.MoveNext()) yield return wait.Current;
                         if (_smartCancel) break;
                         var res = new ShotResult();
-                        IEnumerator shoot = ShotRoutine(jobChars, Math.Max(0, sj.MemberOf(shot)), extra, gen, 256, res);
+                        IEnumerator shoot = ShotRoutine(jobChars, Math.Max(0, sj.MemberOf(shot)), extra, gen, 256, res, snap);
                         while (shoot.MoveNext()) yield return shoot.Current;
                         if (res.Png != null)
                         {
@@ -354,6 +355,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 FlushDeferredLibraryNotes();
                 SmartCaptureActive = false;
                 SmartCapturePaused = false;
+                _smartCancel = false;
                 SmartProgressText = "";
                 LastSmartSummary = summary;
                 ViewVersion++;
@@ -378,7 +380,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         private static bool EyesToCamera => PoseBrowserNextConfig.SmartCaptureEyesToCamera?.Value ?? true;
 
         /// <summary>Measure → frame → (eyes to the capture camera, let them settle) → render. Used by run and preview.</summary>
-        private IEnumerator ShotRoutine(List<OCIChar> chars, int focus, Sphere? extra, int gen, int longSide, ShotResult res)
+        private IEnumerator ShotRoutine(List<OCIChar> chars, int focus, Sphere? extra, int gen, int longSide, ShotResult res, SceneSnapshot snap)
         {
             yield return new WaitForEndOfFrame();
             FrameResult? frame = null;
@@ -399,7 +401,17 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                     t += Time.unscaledDeltaTime;
                     yield return null;
                 }
+                if (_smartCancel) yield break; // cancelled while the eyes settled: no image
                 yield return new WaitForEndOfFrame();
+            }
+            else
+            {
+                // the character's own eye setting (a preview may have left the eyes aimed somewhere)
+                foreach (var c in chars)
+                {
+                    try { snap.RestoreEyesOf(c); }
+                    catch (Exception) { }
+                }
             }
             try
             {
@@ -488,6 +500,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             public Sphere? Extra;
             public int Token;
             public float DueAt = -1f;
+            public Coroutine? Routine;
         }
 
         private PreviewState? _preview;
@@ -547,6 +560,13 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             if (p == null) return;
             _preview = null;
             p.Token++;
+            if (p.Routine != null)
+            {
+                // stop at once: a render half-way would otherwise go on changing the scene after the restore
+                try { Host.StopCoroutine(p.Routine); }
+                catch (Exception) { }
+                p.Routine = null;
+            }
             SmartPreviewBusy = false;
             SmartPreviewCaption = "";
             if (restore)
@@ -564,7 +584,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             if (Time.frameCount - _previewHeartbeat > 30) { EndSmartPreview(true); return; } // dialog gone
             if (p.DueAt < 0 || now < p.DueAt || SmartPreviewBusy) return;
             p.DueAt = -1f;
-            Host.StartCoroutine(PreviewRender(p, ++p.Token));
+            p.Routine = Host.StartCoroutine(PreviewRender(p, ++p.Token));
         }
 
         private IEnumerator PreviewRender(PreviewState p, int token)
@@ -591,7 +611,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 SetupShot(sj, p.Shot, p.JobChars, p.Snap);
                 yield return null;
                 var res = new ShotResult();
-                IEnumerator shoot = ShotRoutine(p.JobChars, Math.Max(0, sj.MemberOf(p.Shot)), p.Extra, 0, 512, res);
+                IEnumerator shoot = ShotRoutine(p.JobChars, Math.Max(0, sj.MemberOf(p.Shot)), p.Extra, 0, 512, res, p.Snap);
                 while (shoot.MoveNext()) yield return shoot.Current;
                 if (_preview != p || p.Token != token) yield break;
                 if (res.Png != null)

@@ -50,15 +50,17 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Suggest
             lock (_lock) return _map.TryGetValue(source ?? "", out translated!);
         }
 
-        public void Put(string source, string translated)
+        /// <summary>Stores a translation; false when it was rejected (<see cref="IsUsable"/>) or already stored.</summary>
+        public bool Put(string source, string translated)
         {
-            if (string.IsNullOrEmpty(source) || !IsUsable(source, translated)) return;
+            if (string.IsNullOrEmpty(source) || !IsUsable(source, translated)) return false;
             translated = translated.Trim();
             lock (_lock)
             {
-                if (_map.TryGetValue(source, out var cur) && cur == translated) return;
+                if (_map.TryGetValue(source, out var cur) && cur == translated) return false;
                 _map[source] = translated;
                 _dirty = true;
+                return true;
             }
         }
 
