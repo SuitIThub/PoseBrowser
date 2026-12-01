@@ -19,6 +19,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext
         public static ConfigEntry<float>? SmartCaptureMargin;
         public static ConfigEntry<bool>? SmartCaptureLoadMainItem;
         public static ConfigEntry<int>? SmartCaptureGeneration;
+        public static ConfigEntry<bool>? SmartCaptureEyesToCamera;
 
         public static void Register(ConfigFile cfg)
         {
@@ -44,6 +45,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext
                 new ConfigDescription("Free border around the character, as a share of the image.", new AcceptableValueRange<float>(0f, 0.2f)));
             SmartCaptureLoadMainItem = cfg.Bind(sc, "Load main item", true,
                 "Single poses: load the pose's main item (e.g. a chair) for its thumbnail, then remove it again.");
+            SmartCaptureEyesToCamera = cfg.Bind(sc, "Eyes look at the camera", true,
+                "Characters look into the capture camera (eyes only; the head stays as the pose has it).");
             SmartCaptureGeneration = cfg.Bind(sc, "Mark generation (internal)", 1,
                 "Thumbnails carry the generation they were captured in; only the current one counts as 'already auto-captured'. " +
                 "'Reset auto-capture marks' in the settings raises it.");

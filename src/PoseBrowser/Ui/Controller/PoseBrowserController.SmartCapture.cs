@@ -76,7 +76,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         private void SmartCaptureTick(float now)
         {
 #if HS2 || AI
-            if (SmartCaptureActive) return;
+            SmartPreviewTick(now);
+            if (SmartCaptureActive || _preview != null) return;
             if (now >= _smartSelCheckAt)
             {
                 _smartSelCheckAt = now + 0.5f;
@@ -193,120 +194,155 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         // ---------------------------------------------------------------- run
 
-        public void StartSmartCapture(ISet<CaptureClass> chosen, bool loadMainItem)
-        {
-            if (SmartCaptureActive || _thumbCapture.IsActive) { Message("A capture is already running."); return; }
-            _characterConfig.ReloadFromDisk();
-            var plan = BuildSmartPlan();
-            // resolve to item references now: saving a thumbnail reorders the library, so indices go stale mid-run
-            var jobs = plan.Chosen(chosen).Select(j => new SmartJob
-            {
-                Job = j,
-                Items = j.Members.Select(i => Items[i]).ToList(),
-                Names = j.Members.Select(DisplayNameOf).ToList(),
-                Name = j.IsGroup ? GroupName(j.GroupId) : DisplayNameOf(j.PoseIndex)
-            }).ToList();
-            if (jobs.Count == 0) { Message("Nothing to capture."); return; }
-            var cam = Camera.main;
-            if (cam == null) { Message("No camera found.", warn: true); return; }
-            SmartCaptureActive = true;
-            SmartCapturePaused = false;
-            _smartCancel = false;
-            Host.StartCoroutine(SmartRun(jobs, plan.Skipped.Count, loadMainItem));
-        }
-
         private sealed class SmartJob
         {
             public CaptureJob Job = null!;
             public List<PoseGridItem> Items = null!;
             public List<string> Names = null!;
             public string Name = "";
+            /// <summary>Number of shots: 1 for a pose; group image + one per member for a group.</summary>
+            public int Shots => Job.IsGroup ? Items.Count + 1 : 1;
+            /// <summary>Shot index → focus member (-1 = group image).</summary>
+            public int MemberOf(int shot) => Job.IsGroup ? shot - 1 : 0;
+            public string ShotName(int shot) => Job.IsGroup ? (shot == 0 ? Name : Name + " · " + Names[shot - 1]) : Name;
         }
 
-        private IEnumerator SmartRun(List<SmartJob> jobs, int skipped, bool loadMainItem)
+        /// <summary>Result of one shot: the image or why it failed.</summary>
+        private sealed class ShotResult
+        {
+            public byte[]? Png;
+            public string? Error;
+        }
+
+        private List<SmartJob> ResolveJobs(ISet<CaptureClass> chosen, out int skipped)
+        {
+            _characterConfig.ReloadFromDisk();
+            var plan = BuildSmartPlan();
+            skipped = plan.Skipped.Count;
+            // resolve to item references now: saving a thumbnail reorders the library, so indices go stale mid-run
+            return plan.Chosen(chosen).Select(j => new SmartJob
+            {
+                Job = j,
+                Items = j.Members.Select(i => Items[i]).ToList(),
+                Names = j.Members.Select(DisplayNameOf).ToList(),
+                Name = j.IsGroup ? GroupName(j.GroupId) : DisplayNameOf(j.PoseIndex)
+            }).ToList();
+        }
+
+        private static List<OCIChar> SceneCharacters() => Studio.Studio.Instance.dicObjectCtrl.Values.OfType<OCIChar>().ToList();
+
+        private SceneSnapshot TakeSnapshot(List<OCIChar> selected)
+        {
+            var snap = SceneSnapshot.Take(SceneCharacters(), selected, Path.Combine(ConfigDir, "pb_smartcapture_tmp"), _dataService);
+            snap.DeleteSpawned = CleanupCaptureItems;
+            return snap;
+        }
+
+        public void StartSmartCapture(ISet<CaptureClass> chosen, bool loadMainItem)
+        {
+            if (SmartCaptureActive || _thumbCapture.IsActive) { Message("A capture is already running."); return; }
+            var jobs = ResolveJobs(chosen, out int skipped);
+            if (jobs.Count == 0) { EndSmartPreview(true); Message("Nothing to capture."); return; }
+            if (Camera.main == null) { EndSmartPreview(true); Message("No camera found.", warn: true); return; }
+            // a preview hands over its snapshot: the run must restore the scene from before the preview
+            var snap = _preview?.Snap;
+            var selected = _preview?.Selected;
+            EndSmartPreview(false);
+            SmartCaptureActive = true;
+            SmartCapturePaused = false;
+            _smartCancel = false;
+            Host.StartCoroutine(SmartRun(jobs, skipped, loadMainItem, snap, selected));
+        }
+
+        /// <summary>Applies a job: only its characters visible, poses on them. Null on success, else the reason.</summary>
+        private string? SetupJob(SmartJob sj, List<OCIChar> selected, SceneSnapshot snap, out List<OCIChar> jobChars)
+        {
+            jobChars = new List<OCIChar>();
+            if (!PoseBrowserCharacterApply.TryAssignSubset(_characterConfig, sj.Items, selected, out var pairs) || pairs == null)
+                return "assignment failed";
+            jobChars = pairs.Select(p => p.Character).ToList();
+            try
+            {
+                foreach (var c in SceneCharacters()) SceneSnapshot.SetVisible(c, jobChars.Contains(c));
+                foreach (var c in jobChars) snap.SetMono(c, false);
+                if (sj.Job.IsGroup)
+                {
+                    int applied = ApplyGroupForCapture(sj.Job.GroupId!, sj.Items, jobChars);
+                    if (applied != sj.Items.Count) return "only " + applied + " of " + sj.Items.Count + " poses could be applied";
+                }
+                else if (!_dataService.ApplyPose(sj.Items[0], jobChars[0])) return "the pose could not be applied";
+                return null;
+            }
+            catch (Exception ex)
+            {
+                return ex.Message;
+            }
+        }
+
+        /// <summary>Member shots: everyone but the focus member see-through.</summary>
+        private static void SetupShot(SmartJob sj, int shot, List<OCIChar> jobChars, SceneSnapshot snap)
+        {
+            int member = sj.MemberOf(shot);
+            for (int k = 0; k < jobChars.Count; k++) snap.SetMono(jobChars[k], sj.Job.IsGroup && member >= 0 && k != member);
+        }
+
+        private IEnumerator SmartRun(List<SmartJob> jobs, int skipped, bool loadMainItem, SceneSnapshot? snap, List<OCIChar>? selected)
         {
             var summary = new SmartSummary { Skipped = skipped };
-            var selected = _dataService.GetSelectedCharacters().Where(c => c != null).ToList();
-            var sceneChars = Studio.Studio.Instance.dicObjectCtrl.Values.OfType<OCIChar>().ToList();
-            SceneSnapshot? snap = null;
+            selected ??= _dataService.GetSelectedCharacters().Where(c => c != null).ToList();
             int total = jobs.Sum(j => j.Job.ImageCount), done = 0;
             CharacterMeasure.ClearCache();
             _deferRemoved = new List<string>();
             _deferChanged = new List<string>();
             try
             {
-                snap = SceneSnapshot.Take(sceneChars, selected, Path.Combine(ConfigDir, "pb_smartcapture_tmp"), _dataService);
-                snap.DeleteSpawned = CleanupCaptureItems;
+                snap ??= TakeSnapshot(selected);
                 int gen = SmartGeneration;
                 int groupNo = 0, groupCount = jobs.Count(j => j.Job.IsGroup);
                 foreach (var sj in jobs)
                 {
                     if (_smartCancel) break;
-                    var job = sj.Job;
-                    if (job.IsGroup) groupNo++;
-                    var items = sj.Items;
-                    if (!PoseBrowserCharacterApply.TryAssignSubset(_characterConfig, items, selected, out var pairs) || pairs == null)
-                    {
-                        Fail(summary, sj, "assignment failed");
-                        done += job.ImageCount;
-                        continue;
-                    }
-                    var jobChars = pairs.Select(p => p.Character).ToList();
-                    string? err = null;
-                    try
-                    {
-                        foreach (var c in sceneChars) SceneSnapshot.SetVisible(c, jobChars.Contains(c));
-                        foreach (var c in jobChars) snap.SetMono(c, false);
-                        if (job.IsGroup)
-                        {
-                            int applied = ApplyGroupForCapture(job.GroupId!, items, jobChars);
-                            if (applied != items.Count) err = "only " + applied + " of " + items.Count + " poses could be applied";
-                        }
-                        else if (!_dataService.ApplyPose(items[0], jobChars[0])) err = "the pose could not be applied";
-                    }
-                    catch (Exception ex) { err = ex.Message; }
+                    if (sj.Job.IsGroup) groupNo++;
+                    string? err = SetupJob(sj, selected, snap, out var jobChars);
                     if (err != null)
                     {
                         Fail(summary, sj, err);
-                        done += job.ImageCount;
+                        done += sj.Job.ImageCount;
                         continue;
                     }
-
-                    if (!job.IsGroup)
+                    for (int shot = 0; shot < sj.Shots && !_smartCancel; shot++)
                     {
-                        SmartProgressText = Progress(done, total, sj.Name, 0, 0);
+                        string name = sj.ShotName(shot);
+                        SmartProgressText = Progress(done, total, name, sj.Job.IsGroup ? groupNo : 0, groupCount);
+                        try { SetupShot(sj, shot, jobChars, snap); }
+                        catch (Exception ex) { SandboxServices.Log.LogWarning("SmartCapture: mono: " + ex.Message); }
                         yield return null;
-                        Sphere? extra = loadMainItem ? SpawnMainItem(items[0], jobChars[0]) : null;
+                        Sphere? extra = !sj.Job.IsGroup && loadMainItem ? SpawnMainItem(sj.Items[0], jobChars[0]) : null;
                         IEnumerator wait = SmartWait();
                         while (wait.MoveNext()) yield return wait.Current;
                         if (_smartCancel) break;
-                        yield return new WaitForEndOfFrame();
-                        if (Shoot(jobChars, 0, extra, gen, out var png, summary, sj.Name))
-                            CommitSmart(items[0], png!, summary);
-                        CleanupCaptureItems();
-                        done++;
-                        continue;
-                    }
-
-                    // group: group image, then one image per member with the others mono-coloured
-                    string gName = sj.Name;
-                    for (int shot = -1; shot < jobChars.Count && !_smartCancel; shot++)
-                    {
-                        SmartProgressText = Progress(done, total, shot < 0 ? gName : gName + " · " + sj.Names[shot], groupNo, groupCount);
-                        for (int k = 0; k < jobChars.Count; k++) snap.SetMono(jobChars[k], shot >= 0 && k != shot);
-                        yield return null;
-                        IEnumerator wait = SmartWait();
-                        while (wait.MoveNext()) yield return wait.Current;
-                        if (_smartCancel) break;
-                        yield return new WaitForEndOfFrame();
-                        if (Shoot(jobChars, Math.Max(0, shot), null, gen, out var png, summary, shot < 0 ? gName : sj.Names[shot]))
+                        var res = new ShotResult();
+                        IEnumerator shoot = ShotRoutine(jobChars, Math.Max(0, sj.MemberOf(shot)), extra, gen, 256, res);
+                        while (shoot.MoveNext()) yield return shoot.Current;
+                        if (res.Png != null)
                         {
-                            if (shot < 0) WriteGroupImage(job.GroupId!, png!, summary);
-                            else CommitSmart(items[shot], png!, summary);
+                            if (sj.Job.IsGroup && shot == 0) WriteGroupImage(sj.Job.GroupId!, res.Png, summary);
+                            else CommitSmart(sj.Items[Math.Max(0, sj.MemberOf(shot))], res.Png, summary);
                         }
+                        else if (!_smartCancel)
+                        {
+                            summary.Failed++;
+                            summary.Lines.Add(name + ": " + res.Error);
+                            SandboxServices.Log.LogWarning("SmartCapture: " + name + ": " + res.Error);
+                        }
+                        if (!sj.Job.IsGroup) CleanupCaptureItems();
                         done++;
                     }
-                    foreach (var c in jobChars) snap.SetMono(c, false);
+                    foreach (var c in jobChars)
+                    {
+                        try { snap.SetMono(c, false); }
+                        catch (Exception) { }
+                    }
                 }
             }
             finally
@@ -337,6 +373,60 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 if (!SmartCapturePaused) t += Time.unscaledDeltaTime;
                 yield return null;
             }
+        }
+
+        private static bool EyesToCamera => PoseBrowserNextConfig.SmartCaptureEyesToCamera?.Value ?? true;
+
+        /// <summary>Measure → frame → (eyes to the capture camera, let them settle) → render. Used by run and preview.</summary>
+        private IEnumerator ShotRoutine(List<OCIChar> chars, int focus, Sphere? extra, int gen, int longSide, ShotResult res)
+        {
+            yield return new WaitForEndOfFrame();
+            FrameResult? frame = null;
+            try { frame = ComputeFrame(chars, focus, extra); }
+            catch (Exception ex) { res.Error = ex.Message; }
+            if (frame == null) yield break;
+            if (EyesToCamera)
+            {
+                var camPos = new Vector3(frame.Position.X, frame.Position.Y, frame.Position.Z);
+                foreach (var c in chars)
+                {
+                    try { EyeTarget.LookAt(c, camPos); }
+                    catch (Exception ex) { SandboxServices.Log.LogWarning("SmartCapture: eyes: " + ex.Message); }
+                }
+                float t = 0;
+                while (t < 0.35f && !_smartCancel)
+                {
+                    t += Time.unscaledDeltaTime;
+                    yield return null;
+                }
+                yield return new WaitForEndOfFrame();
+            }
+            try
+            {
+                var cam = Camera.main;
+                if (cam == null) throw new InvalidOperationException("no camera");
+                res.Png = CameraShot.Render(cam, frame, gen, longSide);
+            }
+            catch (Exception ex) { res.Error = ex.Message; }
+        }
+
+        private static FrameResult ComputeFrame(List<OCIChar> chars, int focus, Sphere? extra)
+        {
+            var cam = Camera.main;
+            if (cam == null) throw new InvalidOperationException("no camera");
+            var spheres = new List<Sphere>();
+            var views = new List<FigureView>();
+            for (int i = 0; i < chars.Count; i++)
+            {
+                spheres.AddRange(CharacterMeasure.Spheres(chars[i]));
+                views.Add(CharacterMeasure.View(chars[i], 1f));
+            }
+            if (extra != null) spheres.Add(extra.Value);
+            float floor = spheres.Min(s => s.C.Y - s.R);
+            var view = ViewDirection.Choose(views, focus,
+                PoseBrowserNextConfig.SmartCaptureSideAngle?.Value ?? 30f, PoseBrowserNextConfig.SmartCapturePitch?.Value ?? 15f);
+            return FrameSolver.Solve(spheres, view.YawDeg, view.PitchDeg, cam.fieldOfView,
+                PoseBrowserNextConfig.SmartCaptureMargin?.Value ?? 0.05f, floor);
         }
 
         private static string Progress(int done, int total, string name, int groupNo, int groupCount) =>
@@ -384,35 +474,139 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             }
         }
 
-        private bool Shoot(List<OCIChar> chars, int focus, Sphere? extra, int gen, out byte[]? png, SmartSummary summary, string name)
+        // ---------------------------------------------------------------- preview (start dialog)
+
+        private sealed class PreviewState
         {
-            png = null;
+            public SceneSnapshot Snap = null!;
+            public List<OCIChar> Selected = null!;
+            public List<SmartJob> Jobs = new List<SmartJob>();
+            public int Job, Shot;
+            public int AppliedJob = -1;
+            public List<OCIChar> JobChars = new List<OCIChar>();
+            public bool LoadMainItem;
+            public Sphere? Extra;
+            public int Token;
+            public float DueAt = -1f;
+        }
+
+        private PreviewState? _preview;
+        private int _previewHeartbeat;
+
+        public bool SmartPreviewActive => _preview != null;
+        public bool SmartPreviewBusy { get; private set; }
+        public Texture2D? SmartPreviewImage { get; private set; }
+        public string SmartPreviewCaption { get; private set; } = "";
+
+        /// <summary>Called by the start dialog every frame it is drawn; a preview without its dialog is ended.</summary>
+        public void SmartPreviewHeartbeat() => _previewHeartbeat = Time.frameCount;
+
+        /// <summary>Opens the preview: takes the scene snapshot the run will later restore.</summary>
+        public void BeginSmartPreview(ISet<CaptureClass> chosen, bool loadMainItem)
+        {
+            if (SmartCaptureActive || _thumbCapture.IsActive) return;
+            if (_preview == null)
+            {
+                var selected = _dataService.GetSelectedCharacters().Where(c => c != null).ToList();
+                CharacterMeasure.ClearCache();
+                _preview = new PreviewState { Selected = selected, Snap = TakeSnapshot(selected) };
+            }
+            _preview.Jobs = ResolveJobs(chosen, out _);
+            _preview.LoadMainItem = loadMainItem;
+            _preview.Job = Math.Min(_preview.Job, Math.Max(0, _preview.Jobs.Count - 1));
+            _preview.Shot = 0;
+            _preview.AppliedJob = -1;
+            _previewHeartbeat = Time.frameCount;
+            SmartPreviewDirty(0f);
+        }
+
+        /// <summary>Next/previous shot (groups: group image, then members), across jobs.</summary>
+        public void SmartPreviewStep(int delta)
+        {
+            var p = _preview;
+            if (p == null || p.Jobs.Count == 0) return;
+            int shot = p.Shot + delta, job = p.Job;
+            while (shot >= p.Jobs[job].Shots) { shot -= p.Jobs[job].Shots; job = (job + 1) % p.Jobs.Count; }
+            while (shot < 0) { job = (job - 1 + p.Jobs.Count) % p.Jobs.Count; shot += p.Jobs[job].Shots; }
+            p.Job = job;
+            p.Shot = shot;
+            SmartPreviewDirty(0f);
+        }
+
+        /// <summary>Re-render the preview after <paramref name="delay"/> s (sliders call this while dragging).</summary>
+        public void SmartPreviewDirty(float delay = 0.25f)
+        {
+            if (_preview == null) return;
+            _preview.DueAt = Time.realtimeSinceStartup + delay;
+        }
+
+        /// <summary>Closes the preview; <paramref name="restore"/> puts the scene back (Cancel), false hands the snapshot to a run.</summary>
+        public void EndSmartPreview(bool restore)
+        {
+            var p = _preview;
+            if (p == null) return;
+            _preview = null;
+            p.Token++;
+            SmartPreviewBusy = false;
+            SmartPreviewCaption = "";
+            if (restore)
+            {
+                try { CleanupCaptureItems(); } catch (Exception) { }
+                p.Snap.Restore(_dataService);
+                CharacterMeasure.ClearCache();
+            }
+        }
+
+        private void SmartPreviewTick(float now)
+        {
+            var p = _preview;
+            if (p == null) return;
+            if (Time.frameCount - _previewHeartbeat > 30) { EndSmartPreview(true); return; } // dialog gone
+            if (p.DueAt < 0 || now < p.DueAt || SmartPreviewBusy) return;
+            p.DueAt = -1f;
+            Host.StartCoroutine(PreviewRender(p, ++p.Token));
+        }
+
+        private IEnumerator PreviewRender(PreviewState p, int token)
+        {
+            if (p.Jobs.Count == 0) { SmartPreviewCaption = "Nothing to capture"; yield break; }
+            SmartPreviewBusy = true;
             try
             {
-                var cam = Camera.main;
-                if (cam == null) throw new InvalidOperationException("no camera");
-                var spheres = new List<Sphere>();
-                var views = new List<FigureView>();
-                for (int i = 0; i < chars.Count; i++)
+                var sj = p.Jobs[p.Job];
+                if (p.AppliedJob != p.Job)
                 {
-                    spheres.AddRange(CharacterMeasure.Spheres(chars[i]));
-                    views.Add(CharacterMeasure.View(chars[i], 1f));
+                    try { CleanupCaptureItems(); } catch (Exception) { }
+                    p.Extra = null;
+                    string? err = SetupJob(sj, p.Selected, p.Snap, out var chars);
+                    p.JobChars = chars;
+                    p.AppliedJob = p.Job;
+                    if (err != null) { SmartPreviewCaption = sj.Name + ": " + err; yield break; }
+                    yield return null;
+                    if (!sj.Job.IsGroup && p.LoadMainItem) p.Extra = SpawnMainItem(sj.Items[0], p.JobChars[0]);
+                    float t = 0;
+                    while (t < 0.6f) { t += Time.unscaledDeltaTime; yield return null; }
+                    if (_preview != p || p.Token != token) yield break;
                 }
-                if (extra != null) spheres.Add(extra.Value);
-                float floor = spheres.Min(s => s.C.Y - s.R);
-                var view = ViewDirection.Choose(views, focus,
-                    PoseBrowserNextConfig.SmartCaptureSideAngle?.Value ?? 30f, PoseBrowserNextConfig.SmartCapturePitch?.Value ?? 15f);
-                var frame = FrameSolver.Solve(spheres, view.YawDeg, view.PitchDeg, cam.fieldOfView,
-                    PoseBrowserNextConfig.SmartCaptureMargin?.Value ?? 0.05f, floor);
-                png = CameraShot.Render(cam, frame, gen);
-                return true;
+                SetupShot(sj, p.Shot, p.JobChars, p.Snap);
+                yield return null;
+                var res = new ShotResult();
+                IEnumerator shoot = ShotRoutine(p.JobChars, Math.Max(0, sj.MemberOf(p.Shot)), p.Extra, 0, 512, res);
+                while (shoot.MoveNext()) yield return shoot.Current;
+                if (_preview != p || p.Token != token) yield break;
+                if (res.Png != null)
+                {
+                    if (SmartPreviewImage == null) SmartPreviewImage = new Texture2D(2, 2, TextureFormat.RGB24, false);
+                    SmartPreviewImage.LoadImage(res.Png);
+                }
+                int index = p.Jobs.Take(p.Job).Sum(j => j.Shots) + p.Shot + 1, all = p.Jobs.Sum(j => j.Shots);
+                SmartPreviewCaption = res.Png != null
+                    ? $"{index}/{all} · {sj.ShotName(p.Shot)}"
+                    : sj.ShotName(p.Shot) + ": " + res.Error;
             }
-            catch (Exception ex)
+            finally
             {
-                summary.Failed++;
-                summary.Lines.Add(name + ": " + ex.Message);
-                SandboxServices.Log.LogWarning("SmartCapture: " + name + ": " + ex);
-                return false;
+                if (_preview == p && p.Token == token) SmartPreviewBusy = false;
             }
         }
 
@@ -457,6 +651,15 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         }
 #else
         public void StartSmartCapture(ISet<CaptureClass> chosen, bool loadMainItem) => Message("Smart capture is available in HS2 and AI only.");
+        public bool SmartPreviewActive => false;
+        public bool SmartPreviewBusy => false;
+        public Texture2D? SmartPreviewImage => null;
+        public string SmartPreviewCaption => "";
+        public void SmartPreviewHeartbeat() { }
+        public void BeginSmartPreview(ISet<CaptureClass> chosen, bool loadMainItem) { }
+        public void SmartPreviewStep(int delta) { }
+        public void SmartPreviewDirty(float delay = 0.25f) { }
+        public void EndSmartPreview(bool restore) { }
 #endif
     }
 }

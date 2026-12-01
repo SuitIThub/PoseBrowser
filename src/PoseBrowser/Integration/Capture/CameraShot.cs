@@ -8,12 +8,13 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Integration.Capture
     /// The transform is changed only for this render and put back right after, so CameraControl never sees it.</summary>
     internal static class CameraShot
     {
-        private const int RenderLong = 1024, OutLong = 256;
+        private const int RenderLong = 1024;
 
-        public static byte[] Render(Camera cam, FrameResult f, int generation)
+        /// <param name="generation">Mark generation; 0 = no mark (preview).</param>
+        public static byte[] Render(Camera cam, FrameResult f, int generation, int outLong = 256)
         {
             CaptureFormats.Size(f.Format, RenderLong, out int rw, out int rh);
-            CaptureFormats.Size(f.Format, OutLong, out int ow, out int oh);
+            CaptureFormats.Size(f.Format, outLong, out int ow, out int oh);
             Vector3 pos = cam.transform.position;
             Quaternion rot = cam.transform.rotation;
             float fov = cam.fieldOfView;
@@ -47,7 +48,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Integration.Capture
             var small = PoseDataService.ResizeTexture(tex, ow, oh); // destroys tex
             byte[] png = small.EncodeToPNG();
             Object.Destroy(small);
-            return CaptureMarker.Add(png, generation);
+            return generation > 0 ? CaptureMarker.Add(png, generation) : png;
         }
     }
 }
