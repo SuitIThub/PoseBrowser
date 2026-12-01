@@ -380,34 +380,10 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 moved = PoseBrowserCharacterApply.ApplyGroupRelativePositions(layoutGroup, _characterConfig, poses, chars, PoseRoot,
                     Options.ApplyRelHeights && rel, Options.ApplyRelScales && rel);
             RecordHistoryAfterMulti(poses, chars);
-            if (layoutGroup != null) Host.StartCoroutine(DiagLayout(layoutGroup, poses, chars, moved)); // TEMP diagnostics (group rotation report 2026-12-01)
             if (Filters.Current.Sort == SortMode.LastUsed) RebuildFacets();
             Message(moved > 0
                 ? $"Applied {applied} pose(s) to {chars.Count} character(s) with the saved group layout."
                 : $"Applied {applied} pose(s) to {chars.Count} character(s).");
-        }
-
-        // TEMP diagnostics: who was anchor, what each member got, and whether something changes it afterwards.
-        private System.Collections.IEnumerator DiagLayout(PoseGroup g, IList<PoseGridItem> poses, IList<OCIChar> chars, int moved)
-        {
-            var log = SandboxServices.Log;
-            var plan = PoseBrowserCharacterApply.BuildFullPlannedPoseAssignmentPlan(_characterConfig, poses, chars);
-            string Describe(OCIChar c)
-            {
-                PoseDataService.TryGetCharacterWorldPosition(c, out Vector3 pos);
-                PoseDataService.TryGetCharacterWorldRotation(c, out Quaternion rot);
-                Vector3 guide = c.guideObject != null ? c.guideObject.changeAmount.rot : Vector3.zero;
-                return $"{StudioCharacterSelection.GetDisplayName(c)} pos={pos} worldRot={rot.eulerAngles} guideRot={guide}";
-            }
-            log.LogInfo($"PB-DIAG group '{g.Name}' ({g.Id}) moved={moved} relPos={Options.ApplyRelPositions} relH={Options.ApplyRelHeights} relS={Options.ApplyRelScales} storedRot={g.MemberRelativeRotations.Count} storedOff={g.MemberRelativeOffsets.Count}");
-            foreach (PoseCharListPair pe in plan)
-                foreach (var c in pe.Characters)
-                    log.LogInfo($"PB-DIAG   plan {Path.GetFileName(pe.Pose.FilePath)} -> {StudioCharacterSelection.GetDisplayName(c)} parent={(c.guideObject?.transformTarget?.parent != null ? c.guideObject.transformTarget.parent.name : "-")}");
-            foreach (var c in chars) log.LogInfo("PB-DIAG   t0  " + Describe(c));
-            yield return null;
-            foreach (var c in chars) log.LogInfo("PB-DIAG   t1  " + Describe(c));
-            for (int i = 0; i < 10; i++) yield return null;
-            foreach (var c in chars) log.LogInfo("PB-DIAG   t10 " + Describe(c));
         }
 
         public void ApplyGroup(string groupId) => ApplyPosesToCharacters(GroupMemberItems(groupId), groupId);
