@@ -336,7 +336,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 var s = list[i];
                 var rr = new Rect(_flow[i].X, y + _flow[i].Y, _flow[i].W, _flow[i].H);
                 var click = Widgets.Chip(rr, _sugLabels[i], null, s.Preselected ? ChipState.Include : ChipState.Neutral,
-                    Mathf.RoundToInt(s.Score * 100) + "% · " + string.Join(" · ", s.Reasons) + (s.IsNewTag ? "\n(new tag)" : "") + "\nClick: add · right-click: not this one");
+                    s.UiTip ??= Mathf.RoundToInt(s.Score * 100) + "% · " + string.Join(" · ", s.Reasons) + (s.IsNewTag ? "\n(new tag)" : "") + "\nClick: add · right-click: not this one");
                 if (click == ChipClick.Left) accept = s;
                 if (click == ChipClick.Right) reject = s;
             }
