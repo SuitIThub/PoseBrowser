@@ -118,6 +118,28 @@ namespace PoseBrowser.Tests
         }
 
         [Fact]
+        public void Folder_only_word_is_not_candidate()
+        {
+            var poses = Enumerable.Range(0, 12).Select(i => ($"Pack{i % 3}/Vible/x_{i}.png", "")).ToList();
+            Assert.DoesNotContain(Words.Candidates(poses, Dict, _ => null, new HashSet<string>()), x => x.Word == "vible");
+        }
+
+        [Fact]
+        public void Word_from_one_top_folder_is_not_candidate()
+        {
+            var poses = Enumerable.Range(0, 12).Select(i => ($"Vible/sub{i % 3}/vible_{i}.png", "")).ToList();
+            Assert.DoesNotContain(Words.Candidates(poses, Dict, _ => null, new HashSet<string>()), x => x.Word == "vible");
+        }
+
+        [Fact]
+        public void Short_and_filler_unknown_words_dropped()
+        {
+            var poses = Poses("sta", 10).Concat(Poses("her", 10)).Concat(Poses("with_her", 10)).ToList();
+            var c = Words.Candidates(poses, Dict, _ => null, new HashSet<string>());
+            Assert.DoesNotContain(c, x => !x.FromDictionary);
+        }
+
+        [Fact]
         public void Translated_candidate_flagged()
         {
             var poses = Poses("扭臀", 9);

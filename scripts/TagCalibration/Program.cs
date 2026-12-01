@@ -1,0 +1,213 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using HS2SandboxPlugin.PoseBrowserNext.Model;
+using HS2SandboxPlugin.PoseBrowserNext.Model.Suggest;
+
+// Calibration of the tag-suggestion recognizers against the user's tagged library (plan Task 5).
+// Population for posture: poses whose effective tags (own ∪ group) contain any posture tag; a missing posture tag there
+// counts as "no". Gender: header sex vs. Male/Female tags.
+internal static class Program
+{
+    private const char TagDelim = '\x1e', MemberDelim = '\x1f';
+
+    private static int Main(string[] args)
+    {
+        Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
+        if (args.Length < 2)
+        {
+            Console.WriteLine("usage: TagCalibration <poseRoot> <configDir> [animNames.tsv] [-sweep] [-engine]");
+            return 1;
+        }
+        string root = args[0], cfg = args[1];
+        string? animFile = args.Skip(2).FirstOrDefault(a => !a.StartsWith("-"));
+        bool sweep = args.Contains("-sweep"), engine = args.Contains("-engine");
+
+        var sw = Stopwatch.StartNew();
+        string cache = Path.Combine(Path.GetTempPath(), "pb-calib-index.bin");
+        var index = new LibraryIndex(root, cache) { FeatureExtractor = PoseFeatureExtractor.Extract };
+        var entries = index.ScanAsync(CancellationToken.None).Result;
+        Console.WriteLine($"scan: {entries.Count} poses, {index.LastScanHeaderReads} read, {sw.ElapsedMilliseconds} ms, features on {entries.Count(e => e.Features != null)}");
+
+        var ownTags = ReadPoseTags(Path.Combine(cfg, "pose_tags.tsv"));
+        var groups = ReadGroups(Path.Combine(cfg, "pose_groups.tsv"));
+        var groupOf = new Dictionary<string, (string id, string[] tags)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var g in groups)
+            foreach (var m in g.members) groupOf[m] = (g.id, g.tags);
+        var anim = animFile != null && File.Exists(animFile) ? ReadAnim(animFile) : new Dictionary<(int, int, int), string>();
+        var dict = TagDictionary.Load();
+
+        string[] Eff(PoseEntry e)
+        {
+            var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (ownTags.TryGetValue(e.RelPath, out var t)) set.UnionWith(t);
+            if (groupOf.TryGetValue(e.RelPath, out var g)) set.UnionWith(g.tags);
+            return set.ToArray();
+        }
+
+        // ---- gender agreement
+        int gTotal = 0, gAgree = 0, gUnknown = 0;
+        foreach (var e in entries)
+        {
+            var eff = Eff(e);
+            bool m = eff.Contains("Male", StringComparer.OrdinalIgnoreCase), f = eff.Contains("Female", StringComparer.OrdinalIgnoreCase);
+            if (m == f) continue; // none or both
+            gTotal++;
+            if (e.Sex < 0) { gUnknown++; continue; }
+            if ((e.Sex == 0 && m) || (e.Sex == 1 && f)) gAgree++;
+        }
+        double gRate = gTotal - gUnknown > 0 ? gAgree / (double)(gTotal - gUnknown) : 0;
+        Console.WriteLine($"gender: {gAgree}/{gTotal - gUnknown} agree ({gRate:P1}), {gUnknown} unknown sex → GenderPreselect = {gRate >= 0.9}");
+
+        // ---- posture
+        var pop = entries.Where(e => Eff(e).Any(t => Recognizers.PostureTags.Contains(t, StringComparer.OrdinalIgnoreCase))).ToList();
+        Console.WriteLine($"posture population: {pop.Count} poses with a posture tag (features on {pop.Count(e => e.Features != null)}, anim names on {pop.Count(e => anim.ContainsKey((e.AnimGroup, e.AnimCategory, e.AnimNo)))})");
+        string? AnimOf(PoseEntry e) => anim.TryGetValue((e.AnimGroup, e.AnimCategory, e.AnimNo), out var n) ? n : null;
+        Report(pop, Eff, AnimOf, dict, 0.55f, 0.75f);
+
+        if (sweep && pop.Any(e => e.Features != null)) Sweep(pop, Eff, AnimOf, dict);
+
+        if (engine)
+        {
+            var input = new SuggestInput();
+            for (int i = 0; i < entries.Count; i++)
+            {
+                var e = entries[i];
+                input.Poses.Add(new PoseIn
+                {
+                    Index = i, Rel = e.RelPath, Name = e.Name, Sex = e.Sex, F = e.Features, AnimName = AnimOf(e),
+                    OwnTags = ownTags.TryGetValue(e.RelPath, out var t) ? t : new string[0],
+                    GroupId = groupOf.TryGetValue(e.RelPath, out var g) ? g.id : null
+                });
+            }
+            var idxOf = input.Poses.ToDictionary(p => p.Rel, p => p.Index, StringComparer.OrdinalIgnoreCase);
+            foreach (var g in groups)
+                input.Groups.Add(new GroupIn { Id = g.id, Name = g.name, Tags = g.tags, Members = g.members.Where(idxOf.ContainsKey).Select(m => idxOf[m]).ToArray() });
+            sw.Restart();
+            var set = SuggestionEngine.Run(input, new SuggestionStore(Path.Combine(Path.GetTempPath(), "pb-calib-rej.tsv")), dict);
+            Console.WriteLine($"engine: {set.All.Count} suggestions in {set.ByTag.Count} tags, {sw.ElapsedMilliseconds} ms; preselected {set.All.Count(s => s.Preselected)}; groups {set.All.Count(s => s.Target == SuggestTarget.Group)}");
+            foreach (var b in set.ByTag.Take(40))
+                Console.WriteLine($"  {b.Tag,-18} {(b.IsNewTag ? "new" : "   ")} {b.Items.Count,5}  pre {b.Items.Count(s => s.Preselected),5}  e.g. {string.Join(" · ", b.Items[0].Reasons)}");
+            Console.WriteLine($"  untranslated CJK words: {set.UntranslatedWords.Count}");
+        }
+        return 0;
+    }
+
+    private static void Report(List<PoseEntry> pop, Func<PoseEntry, string[]> eff, Func<PoseEntry, string?> anim, TagDictionary dict, float minScore, float preScore)
+    {
+        foreach (var tag in Recognizers.PostureTags)
+        {
+            int tp = 0, fp = 0, fn = 0, ptp = 0, pfp = 0;
+            foreach (var e in pop)
+            {
+                bool truth = eff(e).Contains(tag, StringComparer.OrdinalIgnoreCase);
+                float s = Recognizers.Posture(e.Features, anim(e), dict).Where(x => x.Tag == tag).Select(x => x.Score).DefaultIfEmpty(0).First();
+                bool pred = s >= minScore, pre = s >= preScore;
+                if (pred && truth) tp++;
+                else if (pred) fp++;
+                else if (truth) fn++;
+                if (pre && truth) ptp++;
+                else if (pre) pfp++;
+            }
+            Console.WriteLine($"  {tag,-9} shown: P {Ratio(tp, tp + fp)} R {Ratio(tp, tp + fn)} (tp {tp} fp {fp} fn {fn}) | preselected: P {Ratio(ptp, ptp + pfp)} ({ptp}/{ptp + pfp})");
+        }
+    }
+
+    private static string Ratio(int a, int b) => b == 0 ? "  -  " : (a / (double)b).ToString("P0").PadLeft(5);
+
+    // Grid search per threshold pair, one tag at a time: maximise recall at precision ≥ 0.90 (pre-selected level).
+    private static void Sweep(List<PoseEntry> pop, Func<PoseEntry, string[]> eff, Func<PoseEntry, string?> anim, TagDictionary dict)
+    {
+        var t = Recognizers.Thresholds;
+        var knobs = new (string name, Func<float> get, Action<float> set, float lo, float hi, float step)[]
+        {
+            ("LyingTiltLo", () => t.LyingTiltLo, v => t.LyingTiltLo = v, 30, 70, 5), ("LyingTiltHi", () => t.LyingTiltHi, v => t.LyingTiltHi = v, 50, 85, 5),
+            ("UprightTiltLo", () => t.UprightTiltLo, v => t.UprightTiltLo = v, 25, 60, 5), ("UprightTiltHi", () => t.UprightTiltHi, v => t.UprightTiltHi = v, 45, 80, 5),
+            ("StandHipLo", () => t.StandHipLo, v => t.StandHipLo = v, 0.4f, 0.8f, 0.05f), ("StandHipHi", () => t.StandHipHi, v => t.StandHipHi = v, 0.6f, 1.0f, 0.05f),
+            ("StandKneeBendLo", () => t.StandKneeBendLo, v => t.StandKneeBendLo = v, 20, 70, 5), ("StandKneeBendHi", () => t.StandKneeBendHi, v => t.StandKneeBendHi = v, 40, 100, 5),
+            ("KneelKneeFloorLo", () => t.KneelKneeFloorLo, v => t.KneelKneeFloorLo = v, 0.02f, 0.15f, 0.01f), ("KneelKneeFloorHi", () => t.KneelKneeFloorHi, v => t.KneelKneeFloorHi = v, 0.08f, 0.3f, 0.02f),
+            ("KneelHipLo", () => t.KneelHipLo, v => t.KneelHipLo = v, 0.0f, 0.3f, 0.03f), ("KneelHipHi", () => t.KneelHipHi, v => t.KneelHipHi = v, 0.15f, 0.5f, 0.05f),
+            ("SitHipLo", () => t.SitHipLo, v => t.SitHipLo = v, 0.3f, 0.7f, 0.05f), ("SitHipHi", () => t.SitHipHi, v => t.SitHipHi = v, 0.5f, 0.9f, 0.05f),
+            ("SitHipBendLo", () => t.SitHipBendLo, v => t.SitHipBendLo = v, 10, 60, 5), ("SitHipBendHi", () => t.SitHipBendHi, v => t.SitHipBendHi = v, 30, 90, 5),
+        };
+        double Objective()
+        {
+            double sum = 0;
+            foreach (var tag in Recognizers.PostureTags)
+            {
+                int tp = 0, fp = 0, pos = 0;
+                foreach (var e in pop)
+                {
+                    bool truth = eff(e).Contains(tag, StringComparer.OrdinalIgnoreCase);
+                    if (truth) pos++;
+                    float s = Recognizers.Posture(e.Features, anim(e), dict).Where(x => x.Tag == tag).Select(x => x.Score).DefaultIfEmpty(0).First();
+                    if (s < 0.75f) continue;
+                    if (truth) tp++; else fp++;
+                }
+                double p = tp + fp == 0 ? 1 : tp / (double)(tp + fp), r = pos == 0 ? 0 : tp / (double)pos;
+                sum += p >= 0.9 ? r : r - (0.9 - p) * 5; // precision floor dominates
+            }
+            return sum;
+        }
+        double best = Objective();
+        Console.WriteLine($"sweep start objective {best:0.000}");
+        for (int pass = 0; pass < 3; pass++)
+            foreach (var k in knobs)
+            {
+                float keep = k.get(), bestV = keep;
+                for (float v = k.lo; v <= k.hi + 1e-4f; v += k.step)
+                {
+                    k.set(v);
+                    double o = Objective();
+                    if (o > best + 1e-6) { best = o; bestV = v; }
+                }
+                k.set(bestV);
+            }
+        Console.WriteLine($"sweep end objective {best:0.000}");
+        foreach (var k in knobs) Console.WriteLine($"  {k.name} = {k.get():0.###}");
+        Report(pop, eff, anim, dict, 0.55f, 0.75f);
+    }
+
+    private static Dictionary<string, string[]> ReadPoseTags(string path)
+    {
+        var map = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+        foreach (var line in File.ReadAllLines(path).Skip(1))
+        {
+            var c = line.Split('\t');
+            if (c.Length < 3) continue;
+            var tags = c[2].Split(TagDelim).Select(x => x.Trim()).Where(x => x.Length > 0).ToArray();
+            if (tags.Length > 0) map[c[0].Replace('\\', '/')] = tags;
+        }
+        return map;
+    }
+
+    private static List<(string id, string name, string[] tags, string[] members)> ReadGroups(string path)
+    {
+        var list = new List<(string, string, string[], string[])>();
+        foreach (var line in File.ReadAllLines(path))
+        {
+            var c = line.Split('\t');
+            if (c.Length < 5 || c[0] != "group") continue;
+            list.Add((c[1], c[2], c[3].Split(TagDelim).Where(x => x.Trim().Length > 0).Select(x => x.Trim()).ToArray(),
+                c[4].Split(MemberDelim).Where(x => x.Trim().Length > 0).Select(x => x.Trim().Replace('\\', '/')).ToArray()));
+        }
+        return list;
+    }
+
+    private static Dictionary<(int, int, int), string> ReadAnim(string path)
+    {
+        var map = new Dictionary<(int, int, int), string>();
+        foreach (var line in File.ReadAllLines(path))
+        {
+            if (line.StartsWith("#")) continue;
+            var c = line.Split('\t');
+            if (c.Length < 6) continue;
+            if (int.TryParse(c[0], out int g) && int.TryParse(c[1], out int k) && int.TryParse(c[2], out int n)) map[(g, k, n)] = c[5];
+        }
+        return map;
+    }
+}

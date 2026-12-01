@@ -29,6 +29,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Suggest
     public static class Words
     {
         public const int MinUnknownWordPoses = 8;
+        public const int MinUnknownWordFolders = 2;
+        public const int MinUnknownWordLength = 4;
 
         public static bool IsCjk(char c) =>
             (c >= '぀' && c <= 'ヿ') || (c >= 'ㇰ' && c <= 'ㇿ') || (c >= '㐀' && c <= '䶿') ||
@@ -153,8 +155,13 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Suggest
         {
             var packs = PackNames(poses, dict);
             var buckets = new Dictionary<string, (WordCandidate c, List<int> idx)>(StringComparer.Ordinal);
+            var folders = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+            var nameTokens = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < poses.Count; i++)
             {
+                nameTokens.Clear();
+                foreach (var t in Tokenize(Path.GetFileName(poses[i].rel ?? ""), poses[i].name, dict)) nameTokens.Add(t);
+                string top = TopFolder(poses[i].rel ?? "");
                 foreach (var tok in Tokenize(poses[i].rel, poses[i].name, dict))
                 {
                     if (packs.Contains(tok)) continue;
@@ -169,8 +176,13 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Suggest
                     else if (dict.IsKnown(tok)) continue; // display-only word ("couple")
                     else
                     {
+                        // unknown words: only from file/pose names (folder names are mostly pack/author names),
+                        // at least 4 latin letters, and they must show up in two or more top-level folders (below)
+                        if (!nameTokens.Contains(tok) || (!IsCjk(tok[0]) && tok.Length < MinUnknownWordLength)) continue;
                         key = "w:" + tok;
                         if (!buckets.ContainsKey(key)) proto = new WordCandidate { Word = tok };
+                        if (!folders.TryGetValue(tok, out var fs)) folders[tok] = fs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        fs.Add(top);
                     }
                     if (proto != null) buckets[key] = (proto, new List<int>());
                     var idx = buckets[key].idx;
@@ -184,6 +196,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Suggest
                 if (!c.FromDictionary)
                 {
                     if (idx.Count < MinUnknownWordPoses) continue;
+                    if (!folders.TryGetValue(c.Word, out var fs) || fs.Count < MinUnknownWordFolders) continue;
                     if (HasCjk(c.Word))
                     {
                         string? tr = translate(c.Word);

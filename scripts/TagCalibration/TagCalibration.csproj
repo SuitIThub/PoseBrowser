@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Offline tool (plan Task 5): measures the tag-suggestion recognizers against the user's tagged library and
+       grid-searches posture thresholds. Run:
+       dotnet run -c Release (project scripts/TagCalibration), arguments: "<UserData/studio/pose>" "<BepInEx/config/com.hs2.sandbox>" [anim_names.tsv] [-sweep] -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\PoseBrowser\Model\**\*.cs" LinkBase="Linked\Model" />
+    <EmbeddedResource Include="..\..\src\PoseBrowser\Model\Suggest\Data\*.tsv">
+      <LogicalName>PoseBrowserNext.Suggest.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+</Project>

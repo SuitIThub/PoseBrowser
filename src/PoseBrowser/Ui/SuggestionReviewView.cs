@@ -93,8 +93,9 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 Menus.Toggle("pb_review_tags", new Vector2(pick.x, pick.yMax + Kit.S(4)), _buckets.Select((b, i) =>
                     new MenuItem(b.Tag + (b.IsNewTag ? " (new)" : "") + " · " + _scoped[i].Count, b.IsNewTag ? "sparkles" : "tag", () => SelectBucket(i))).ToList());
             if (Widgets.IconButton(next, "chevron-right", "Next tag", enabled: _bucketIndex < _buckets.Count - 1)) SelectBucket(_bucketIndex + 1);
-            if (Widgets.Button(apply, "Apply (" + selCount + ")", "check", ButtonKind.Primary, enabled: items.Count > 0,
-                    tooltip: "Tag the checked ones; the unchecked ones are not suggested again"))
+            if (Widgets.Button(apply, selCount > 0 ? "Apply (" + selCount + ")" : "Not this tag", selCount > 0 ? "check" : "x",
+                    selCount > 0 ? ButtonKind.Primary : ButtonKind.Normal, enabled: items.Count > 0,
+                    tooltip: selCount > 0 ? "Tag the checked ones; the unchecked ones are not suggested again" : "None checked: reject this tag for all of them"))
                 Apply(bucket, items);
 
             Widgets.Label(reason, _reasonText, dim: true, small: true);
