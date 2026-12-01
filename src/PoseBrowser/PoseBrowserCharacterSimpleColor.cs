@@ -6,12 +6,20 @@ namespace HS2SandboxPlugin
     /// <summary>Studio simple-color (monocolor) rendering on <see cref="OCIChar"/>.</summary>
     internal static class PoseBrowserCharacterSimpleColor
     {
+        /// <summary>The character's own simple colour before it was made see-through (Studio stores the colour in
+        /// the character, so it is put back when the ghost look ends).</summary>
+        private static readonly System.Collections.Generic.Dictionary<OCIChar, Color> _original =
+            new System.Collections.Generic.Dictionary<OCIChar, Color>();
+
         public static void SetMonocolor(OCIChar oci, bool enabled)
         {
             if (oci == null) return;
             if (enabled)
             {
                 Color color = GetSimpleColor(oci);
+                if (!_original.ContainsKey(oci)) _original[oci] = color;
+                else color = _original[oci];
+                color.a = PoseBrowserNext.Model.Capture.CaptureColors.GhostAlpha(color.a); // see-through partners
                 oci.SetSimpleColor(color);
                 oci.SetVisibleSimple(true);
 #if KKS || KK
@@ -24,7 +32,16 @@ namespace HS2SandboxPlugin
 #if KKS || KK
                 ApplyChaControlSimpleDraw(oci, color: default, drawSimple: false);
 #endif
+                PutBackColour(oci);
             }
+        }
+
+        private static void PutBackColour(OCIChar oci)
+        {
+            if (!_original.TryGetValue(oci, out var c)) return;
+            _original.Remove(oci);
+            try { oci.SetSimpleColor(c); }
+            catch { /* best effort */ }
         }
 
         public static void RestoreNormal(OCIChar oci)
@@ -34,6 +51,7 @@ namespace HS2SandboxPlugin
 #if KKS || KK
             ApplyChaControlSimpleDraw(oci, color: default, drawSimple: false);
 #endif
+            PutBackColour(oci);
         }
 
         private static Color GetSimpleColor(OCIChar oci)

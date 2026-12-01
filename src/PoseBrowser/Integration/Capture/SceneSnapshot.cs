@@ -110,8 +110,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Integration.Capture
                         if (c.Touched || MonoColoured.Contains(c.Oci))
                             Safe(() =>
                             {
-                                if (c.SimpleColour) PoseBrowserCharacterSimpleColor.SetMonocolor(c.Oci, true);
-                                else PoseBrowserCharacterSimpleColor.RestoreNormal(c.Oci);
+                                PoseBrowserCharacterSimpleColor.RestoreNormal(c.Oci); // also puts the own colour back
+                                if (c.SimpleColour) c.Oci.SetVisibleSimple(true);
                             });
                     MonoColoured.Clear();
                     break;
