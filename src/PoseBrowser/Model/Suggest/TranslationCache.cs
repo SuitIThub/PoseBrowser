@@ -28,6 +28,23 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Suggest
             get { lock (_lock) return _map.Count; }
         }
 
+        /// <summary>False for results that are not a translation: empty, the source with only whitespace changed, or
+        /// still containing Japanese/Chinese characters (AutoTranslator hands the source back when it fails).</summary>
+        public static bool IsUsable(string source, string? translated)
+        {
+            if (string.IsNullOrWhiteSpace(translated)) return false;
+            if (Words.HasCjk(translated)) return false;
+            return !string.Equals(StripSpace(source), StripSpace(translated!), StringComparison.Ordinal);
+        }
+
+        private static string StripSpace(string s)
+        {
+            var sb = new StringBuilder(s.Length);
+            foreach (char c in s)
+                if (!char.IsWhiteSpace(c)) sb.Append(c);
+            return sb.ToString();
+        }
+
         public bool TryGet(string source, out string translated)
         {
             lock (_lock) return _map.TryGetValue(source ?? "", out translated!);
@@ -35,9 +52,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Suggest
 
         public void Put(string source, string translated)
         {
-            if (string.IsNullOrEmpty(source) || string.IsNullOrWhiteSpace(translated)) return;
+            if (string.IsNullOrEmpty(source) || !IsUsable(source, translated)) return;
             translated = translated.Trim();
-            if (string.Equals(source, translated, StringComparison.Ordinal)) return;
             lock (_lock)
             {
                 if (_map.TryGetValue(source, out var cur) && cur == translated) return;
@@ -61,7 +77,9 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Suggest
                     {
                         int tab = lines[i].IndexOf('\t');
                         if (tab <= 0) continue;
-                        _map[Unescape(lines[i].Substring(0, tab))] = Unescape(lines[i].Substring(tab + 1));
+                        string src = Unescape(lines[i].Substring(0, tab)), dst = Unescape(lines[i].Substring(tab + 1));
+                        if (IsUsable(src, dst)) _map[src] = dst;
+                        else _dirty = true; // a stored non-translation from an older version: drop it from the file too
                     }
                 }
                 catch (Exception)
