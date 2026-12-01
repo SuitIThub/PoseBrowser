@@ -32,8 +32,14 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Suggest
 
         public bool TryFk(string boneName, out int key) => _fkByName.TryGetValue(boneName, out key);
 
+        /// <summary>The dump stored Studio object dicKeys. Pose files key FK bones by bone number: for the main body + fingers
+        /// (dicKeys 1–52, created in bone-number order) that is dicKey − 1 — verified against 50 real poses applied in
+        /// game. Other bones (breasts, skirt, toes) are not needed and map to −1.</summary>
+        public static int FkFileKey(int dicKey) => dicKey >= 1 && dicKey <= 52 ? dicKey - 1 : -1;
+
         public static Skeleton Parse(string tsv)
         {
+            var ikRows = new List<(int dicKey, string name)>();
             var s = new Skeleton();
             var inv = CultureInfo.InvariantCulture;
             foreach (var raw in (tsv ?? "").Split('\n'))
@@ -51,21 +57,26 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Suggest
                     int p = n.IndexOf('(');
                     if (p >= 0) n = n.Substring(0, p);
                     if (n.StartsWith("f_t_", StringComparison.OrdinalIgnoreCase) || n.StartsWith("m_t_", StringComparison.OrdinalIgnoreCase)) n = n.Substring(4);
-                    s._ikByName[n] = key;
+                    ikRows.Add((key, n)); // file IK keys = target index (0–12) = order of the dicKeys
                     continue;
                 }
                 if (c[0] != "fk") continue;
+                int fileKey = FkFileKey(key);
+                if (fileKey < 0) continue;
+                int parent = int.Parse(c[3], inv);
                 var b = new Bone
                 {
-                    Key = key,
+                    Key = fileKey,
                     Name = c[2],
-                    ParentKey = int.Parse(c[3], inv),
+                    ParentKey = parent < 0 ? -1 : FkFileKey(parent),
                     Offset = new V3(F(4), F(5), F(6)),
                     ParentRot = new Q(F(7), F(8), F(9), F(10))
                 };
-                s._fk[key] = b;
+                s._fk[fileKey] = b;
                 s._fkByName[b.Name] = key;
             }
+            ikRows.Sort((x, y) => x.dicKey.CompareTo(y.dicKey));
+            for (int i = 0; i < ikRows.Count; i++) s._ikByName[ikRows[i].name] = i;
             // topological order (parents first)
             var done = new HashSet<int>();
             void Visit(Bone b, int depth)

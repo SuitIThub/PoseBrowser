@@ -27,9 +27,42 @@ namespace PoseBrowser.Tests
                 var c = line.Split('\t');
                 float F(int i) => float.Parse(c[i], CultureInfo.InvariantCulture);
                 var row = (int.Parse(c[1]), new V3(F(3), F(4), F(5)), new V3(F(6), F(7), F(8)));
+                row.Item1 = c[0] == "fk" ? Skeleton.FkFileKey(row.Item1) : row.Item1;
                 (c[0] == "fk" ? s.Fk : s.Ik)[c[2]] = row;
             }
+            int ik0 = s.Ik.Count > 0 ? s.Ik.Values.Min(v => v.key) : 0;
+            foreach (var k in s.Ik.Keys.ToList()) s.Ik[k] = (s.Ik[k].key - ik0, s.Ik[k].val, s.Ik[k].world);
             return s;
+        }
+
+        [Fact]
+        public void Fk_solve_matches_50_real_poses_from_game()
+        {
+            // probe_hs2_female.tsv (in game, Ctrl+Shift+O): pose data as stored in the files + resulting bone positions
+            var sk = Skeleton.ForSex(1)!;
+            var poses = new Dictionary<string, (PoseData d, Dictionary<string, V3> w)>();
+            foreach (var line in File.ReadAllLines(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "probe_hs2_female.tsv")))
+            {
+                if (line.StartsWith("#")) continue;
+                var c = line.Split('	');
+                if (!poses.TryGetValue(c[0], out var p)) poses[c[0]] = p = (new PoseData(), new Dictionary<string, V3>());
+                float F(int i) => float.Parse(c[i], CultureInfo.InvariantCulture);
+                if (c[1] == "fk") p.d.FK[int.Parse(c[2])] = new ChangeAmountData { Rot = new V3(F(3), F(4), F(5)) };
+                else if (c[1] == "w") p.w[c[2]] = new V3(F(3), F(4), F(5));
+            }
+            Assert.True(poses.Count >= 40);
+            foreach (var kv in poses)
+            {
+                var (d, w) = kv.Value;
+                var mine = sk.SolveFk(d);
+                float scale = (w["cf_J_LegLow01_L"] - w["cf_J_LegUp00_L"]).Length / (mine["cf_J_LegLow01_L"] - mine["cf_J_LegUp00_L"]).Length;
+                float leg = (w["cf_J_Foot01_L"] - w["cf_J_LegLow01_L"]).Length + (w["cf_J_LegLow01_L"] - w["cf_J_LegUp00_L"]).Length;
+                foreach (var b in w.Keys)
+                {
+                    float e = ((mine[b] - mine["cf_J_Hips"]) * scale - (w[b] - w["cf_J_Hips"])).Length / leg;
+                    Assert.True(e < 0.06f, $"{kv.Key} {b}: error {e:0.00} leg lengths");
+                }
+            }
         }
 
         private static PoseData FkPose(Sample s, Action<Dictionary<string, V3>>? tweak = null)
@@ -38,7 +71,7 @@ namespace PoseBrowser.Tests
             tweak?.Invoke(rots);
             var d = new PoseData { EnableFK = true };
             d.ActiveFK[3] = true; // body
-            foreach (var kv in s.Fk) d.FK[kv.Value.key] = new ChangeAmountData { Rot = rots[kv.Key], Scale = new V3(1, 1, 1) };
+            foreach (var kv in s.Fk.Where(k => k.Value.key >= 0)) d.FK[kv.Value.key] = new ChangeAmountData { Rot = rots[kv.Key], Scale = new V3(1, 1, 1) };
             return d;
         }
 

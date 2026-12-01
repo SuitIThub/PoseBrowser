@@ -8,15 +8,19 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Suggest
     /// tagged library with scripts/TagCalibration (plan Task 5).</summary>
     public sealed class PostureThresholds
     {
-        public float LyingTiltLo = 50, LyingTiltHi = 70;
-        public float UprightTiltLo = 45, UprightTiltHi = 65;
-        public float StandHipLo = 0.6f, StandHipHi = 0.8f;
-        public float StandKneeBendLo = 45, StandKneeBendHi = 75;
-        public float KneelKneeFloorLo = 0.08f, KneelKneeFloorHi = 0.18f;
-        public float KneelHipLo = 0.12f, KneelHipHi = 0.3f;
-        public float SitHipLo = 0.55f, SitHipHi = 0.75f;
-        public float SitHipBendLo = 35, SitHipBendHi = 65;
+        // Calibrated 2026-12-01 with scripts/TagCalibration -sweep on the user's library (2,409 poses with a posture tag):
+        // pre-selected precision Standing 98 %, Sitting 90 %, Lying 86 %, Kneeling 67 % (→ capped, never pre-selected).
+        public float LyingTiltLo = 70, LyingTiltHi = 70.01f;
+        public float UprightTiltLo = 55, UprightTiltHi = 65;
+        public float StandHipLo = 0.4f, StandHipHi = 0.6f;
+        public float StandKneeBendLo = 70, StandKneeBendHi = 100;
+        public float KneelKneeFloorLo = 0.02f, KneelKneeFloorHi = 0.08f;
+        public float KneelHipLo = 0.12f, KneelHipHi = 0.25f;
+        public float SitHipLo = 0.7f, SitHipHi = 0.8f;
+        public float SitHipBendLo = 10, SitHipBendHi = 60;
         public float AnimScore = 0.6f;
+        /// <summary>Kneeling reached only 67 % precision: shown, never pre-selected (score stays below 0.75).</summary>
+        public float KneelingMaxScore = 0.7f;
     }
 
     /// <summary>Stage-1 recognizers (spec §4.1): posture from skeleton features and base animation, gender from the header.</summary>
@@ -57,7 +61,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Suggest
 
                 Add("Lying", Math.Max(Ramp(tilt, t.LyingTiltLo, t.LyingTiltHi), headBelow ? 0.9f : 0f), headBelow ? "head below hips" : "trunk horizontal");
                 Add("Standing", upright * Ramp(hip, t.StandHipLo, t.StandHipHi) * (1f - Ramp(kneeBend, t.StandKneeBendLo, t.StandKneeBendHi)), "hips high, legs straight");
-                Add("Kneeling", upright * (1f - Ramp(kneeFloor, t.KneelKneeFloorLo, t.KneelKneeFloorHi)) * Ramp(hip, t.KneelHipLo, t.KneelHipHi), "knee on the floor");
+                Add("Kneeling", Math.Min(t.KneelingMaxScore, upright * (1f - Ramp(kneeFloor, t.KneelKneeFloorLo, t.KneelKneeFloorHi)) * Ramp(hip, t.KneelHipLo, t.KneelHipHi)), "knee on the floor");
                 Add("Sitting", upright * (1f - Ramp(hip, t.SitHipLo, t.SitHipHi)) * Ramp(hipBend, t.SitHipBendLo, t.SitHipBendHi), "hips low, hips bent");
             }
 

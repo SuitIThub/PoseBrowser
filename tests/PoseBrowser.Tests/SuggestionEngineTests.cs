@@ -88,6 +88,17 @@ namespace PoseBrowser.Tests
         }
 
         [Fact]
+        public void Half_of_members_does_not_lift_to_group()
+        {
+            var poses = new List<PoseIn> { P(0, "c/f.png", Sit(), 1, group: "g"), P(1, "c/m.png", Stand(), 0, group: "g") };
+            var groups = new List<GroupIn> { new GroupIn { Id = "g", Name = "Pair", Members = new[] { 0, 1 }, Tags = new string[0] } };
+            var s = Run(poses, groups);
+            Assert.DoesNotContain(s.All, x => x.Target == SuggestTarget.Group);
+            Assert.Contains("Sitting", TagsFor(s, 0));
+            Assert.Contains("Standing", TagsFor(s, 1));
+        }
+
+        [Fact]
         public void Gender_never_on_group()
         {
             var poses = new List<PoseIn> { P(0, "c/f1.png", Stand(), 1, group: "g"), P(1, "c/f2.png", Stand(), 1, group: "g"), P(2, "c/m.png", Stand(), 0, group: "g") };

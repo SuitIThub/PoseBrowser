@@ -192,7 +192,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Suggest
                 var gacc = new Dictionary<string, Acc>(StringComparer.OrdinalIgnoreCase);
                 if (members.Count > 0)
                 {
-                    int need = (members.Count + 1) / 2;
+                    int need = members.Count / 2 + 1; // strict majority
                     foreach (var tag in members.SelectMany(m => acc[m].Keys).Distinct(StringComparer.OrdinalIgnoreCase).ToList())
                     {
                         if (IsGender(tag)) continue;

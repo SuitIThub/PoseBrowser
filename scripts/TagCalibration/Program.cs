@@ -71,6 +71,8 @@ internal static class Program
 
         if (args.Contains("-stats")) Stats(pop, Eff);
         if (args.Contains("-flags")) Flags(root, pop, Eff);
+        int pr = Array.IndexOf(args, "-probe");
+        if (pr >= 0 && pr + 1 < args.Length) ProbeCompare(args[pr + 1]);
         int pl = Array.IndexOf(args, "-probelist");
         if (pl >= 0 && pl + 1 < args.Length)
         {
@@ -181,6 +183,47 @@ internal static class Program
         {
             var l = kv.Value.kneeSit.OrderBy(x => x).ToList();
             Console.WriteLine($"  {kv.Key}: {kv.Value.n}  sitting kneeBend median {(l.Count > 0 ? l[l.Count / 2] : float.NaN):0} (n {l.Count})");
+        }
+    }
+
+    private static void ProbeCompare(string file)
+    {
+        var sk = Skeleton.ForSex(1)!;
+        var poses = new Dictionary<string, (PoseData d, Dictionary<string, V3> w)>();
+        foreach (var line in File.ReadAllLines(file))
+        {
+            if (line.StartsWith("#")) continue;
+            var c = line.Split('	');
+            if (!poses.TryGetValue(c[0], out var p)) poses[c[0]] = p = (new PoseData(), new Dictionary<string, V3>());
+            float F(int i) => float.Parse(c[i], CultureInfo.InvariantCulture);
+            switch (c[1])
+            {
+                case "f":
+                    p.d.EnableFK = c[2][0] == '1';
+                    for (int i = 0; i < 7; i++) p.d.ActiveFK[i] = c[2][1 + i] == '1';
+                    p.d.EnableIK = c[3][0] == '1';
+                    for (int i = 0; i < 5; i++) p.d.ActiveIK[i] = c[3][1 + i] == '1';
+                    break;
+                case "fk": p.d.FK[int.Parse(c[2])] = new ChangeAmountData { Rot = new V3(F(3), F(4), F(5)) }; break;
+                case "ik": p.d.IK[int.Parse(c[2])] = new ChangeAmountData { Pos = new V3(F(3), F(4), F(5)) }; break;
+                case "w": p.w[c[2]] = new V3(F(3), F(4), F(5)); break;
+            }
+        }
+        foreach (var kv in poses)
+        {
+            var (d, w) = kv.Value;
+            var mine = sk.SolveFk(d);
+            float scale = (w["cf_J_LegLow01_L"] - w["cf_J_LegUp00_L"]).Length / (mine["cf_J_LegLow01_L"] - mine["cf_J_LegUp00_L"]).Length;
+            float leg = (w["cf_J_Foot01_L"] - w["cf_J_LegLow01_L"]).Length + (w["cf_J_LegLow01_L"] - w["cf_J_LegUp00_L"]).Length;
+            float worst = 0; string wb = "";
+            foreach (var b in w.Keys)
+            {
+                if (!mine.ContainsKey(b)) continue;
+                float e = ((mine[b] - mine["cf_J_Hips"]) * scale - (w[b] - w["cf_J_Hips"])).Length / leg;
+                if (e > worst) { worst = e; wb = b; }
+            }
+            var gameHip = w["cf_J_Hips"];
+            Console.WriteLine($"{worst,6:0.00} {wb,-16} fk {(d.EnableFK ? 1 : 0)}{(d.ActiveFK[3] ? 1 : 0)} ik {(d.EnableIK ? 1 : 0)} gameHipsY {gameHip.Y:0.0}  {kv.Key}");
         }
     }
 
