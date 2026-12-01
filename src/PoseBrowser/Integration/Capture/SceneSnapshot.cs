@@ -21,6 +21,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Integration.Capture
             public string? PoseFile;
             public bool Touched, SimpleColour;
             public HeelzOverride Heels;
+            public EyeTarget.State Eyes;
         }
 
         private readonly List<CharState> _chars = new List<CharState>();
@@ -55,6 +56,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Integration.Capture
                 {
                     st.Touched = true;
                     try { st.SimpleColour = oci.oiCharInfo.visibleSimple; } catch (Exception) { }
+                    st.Eyes = EyeTarget.Read(oci);
                     try { if (oci.charInfo != null) st.Heels = HeelzControlService.GetOverride(oci.charInfo); } catch (Exception) { }
                     string file = Path.Combine(tempDir, "restore_" + n++ + ".dat");
                     if (ds.SavePose(file, "restore", new byte[0], oci)) st.PoseFile = file;
@@ -114,6 +116,10 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Integration.Capture
                                 if (c.SimpleColour) c.Oci.SetVisibleSimple(true);
                             });
                     MonoColoured.Clear();
+                    break;
+                case RestoreStep.RestoreEyes:
+                    foreach (var c in _chars)
+                        if (c.Touched) Safe(() => EyeTarget.Restore(c.Oci, c.Eyes));
                     break;
                 case RestoreStep.RestoreHeels:
                     foreach (var c in _chars)

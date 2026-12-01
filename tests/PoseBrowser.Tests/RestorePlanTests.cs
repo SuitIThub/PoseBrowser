@@ -15,6 +15,9 @@ namespace PoseBrowser.Tests
         public void Poses_before_transforms() => Assert.True(At(RestoreStep.ApplySavedPoses) < At(RestoreStep.RestoreTransforms));
 
         [Fact]
+        public void Eyes_restored_after_poses() => Assert.True(At(RestoreStep.ApplySavedPoses) < At(RestoreStep.RestoreEyes));
+
+        [Fact]
         public void Camera_last() => Assert.Equal(RestoreStep.RestoreCamera, RestorePlan.Order().Last());
 
         [Fact]
