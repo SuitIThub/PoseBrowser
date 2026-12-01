@@ -48,42 +48,64 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
             public bool IsPng;
             public int DataPosition;
             public int Width, Height;
+            /// <summary>Pose file version (101 = has normalizedTime).</summary>
+            public int Version;
+            /// <summary>Sex the pose was saved from (Studio: 0 = male, 1 = female).</summary>
+            public int Sex;
         }
 
         /// <summary>False when the file is not a readable pose file (e.g. plain PNG, corrupt).</summary>
         public static bool TryRead(string path, out Info info)
         {
             info = default;
-            string ext = Path.GetExtension(path).ToLowerInvariant();
-            if (ext != ".png" && ext != ".dat") return false;
             try
             {
-                using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 4096);
-                info.IsPng = ext == ".png";
-                if (info.IsPng)
-                {
-                    long png = GetPngSize(fs);
-                    if (png <= 0) return false;
-                    var ihdr = new byte[24];
-                    if (fs.Read(ihdr, 0, 24) == 24)
-                    {
-                        info.Width = (ihdr[16] << 24) | (ihdr[17] << 16) | (ihdr[18] << 8) | ihdr[19];
-                        info.Height = (ihdr[20] << 24) | (ihdr[21] << 16) | (ihdr[22] << 8) | ihdr[23];
-                    }
-                    fs.Seek(png, SeekOrigin.Begin);
-                    info.DataPosition = (int)png;
-                }
-                using var br = new BinaryReader(fs);
-                if (!string.Equals(br.ReadString(), Magic, StringComparison.Ordinal)) return false;
-                br.ReadInt32();
-                br.ReadInt32();
-                info.Name = br.ReadString();
-                return true;
+                using var fs = Open(path);
+                if (fs == null) return false;
+                return TryRead(fs, path, out info, out _);
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is EndOfStreamException || ex is FormatException || ex is ArgumentException)
+            catch (Exception ex) when (IsReadError(ex))
             {
                 return false;
             }
+        }
+
+        internal static FileStream? Open(string path)
+        {
+            string ext = Path.GetExtension(path).ToLowerInvariant();
+            if (ext != ".png" && ext != ".dat") return null;
+            return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 4096);
+        }
+
+        internal static bool IsReadError(Exception ex) =>
+            ex is IOException || ex is UnauthorizedAccessException || ex is EndOfStreamException || ex is FormatException || ex is ArgumentException;
+
+        /// <summary>Reads the header from an open stream; on success <paramref name="reader"/> is positioned right after the name.</summary>
+        internal static bool TryRead(FileStream fs, string path, out Info info, out BinaryReader? reader)
+        {
+            info = default;
+            reader = null;
+            info.IsPng = Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase);
+            if (info.IsPng)
+            {
+                long png = GetPngSize(fs);
+                if (png <= 0) return false;
+                var ihdr = new byte[24];
+                if (fs.Read(ihdr, 0, 24) == 24)
+                {
+                    info.Width = (ihdr[16] << 24) | (ihdr[17] << 16) | (ihdr[18] << 8) | ihdr[19];
+                    info.Height = (ihdr[20] << 24) | (ihdr[21] << 16) | (ihdr[22] << 8) | ihdr[23];
+                }
+                fs.Seek(png, SeekOrigin.Begin);
+                info.DataPosition = (int)png;
+            }
+            var br = new BinaryReader(fs);
+            if (!string.Equals(br.ReadString(), Magic, StringComparison.Ordinal)) return false;
+            info.Version = br.ReadInt32();
+            info.Sex = br.ReadInt32();
+            info.Name = br.ReadString();
+            reader = br;
+            return true;
         }
     }
 }
