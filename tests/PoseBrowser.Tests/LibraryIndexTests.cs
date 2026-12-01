@@ -168,6 +168,51 @@ namespace PoseBrowser.Tests
         }
 
         [Fact]
+        public void Cache_v1_is_discarded_and_rescanned()
+        {
+            string p = Path.Combine(_root, "a.png");
+            WritePose(p, "A", Png(64, 64));
+            var fi = new FileInfo(p);
+            using (var bw = new BinaryWriter(File.Create(_cache), Encoding.UTF8))
+            {
+                bw.Write("PBIDX"); bw.Write(1); bw.Write(1);
+                bw.Write("a.png"); bw.Write("A"); bw.Write(true); bw.Write(0); bw.Write(64); bw.Write(64);
+                bw.Write(fi.LastWriteTimeUtc.Ticks); bw.Write(fi.CreationTimeUtc.Ticks); bw.Write(fi.Length);
+            }
+            var idx = Scan(out var list);
+            Assert.Equal(1, idx.LastScanHeaderReads);
+            Assert.Single(list);
+        }
+
+        [Fact]
+        public void Cache_roundtrips_sex_anim_features()
+        {
+            var spec = new PoseDataTests.Spec { Sex = 0, Group = 7, Category = 8, No = 9 };
+            spec.FK[1] = PoseDataTests.CA(0, 0, 0, 1, 2, 3);
+            File.WriteAllBytes(Path.Combine(_root, "a.png"), PoseDataTests.Build(spec, "A", Png(64, 64)));
+            WritePose(Path.Combine(_root, "junk.png"), "Junk", Png(64, 64)); // header ok, data unreadable
+            Func<HS2SandboxPlugin.PoseBrowserNext.Model.Suggest.PoseData, int, HS2SandboxPlugin.PoseBrowserNext.Model.Suggest.PoseFeatures?> fx =
+                (d, sex) => new HS2SandboxPlugin.PoseBrowserNext.Model.Suggest.PoseFeatures(new[] { d.FK[1].Rot.Z, sex }, new[] { 0.5f });
+
+            var first = new LibraryIndex(_root, _cache) { FeatureExtractor = fx };
+            var l1 = first.ScanAsync(CancellationToken.None).Result;
+            Assert.Equal(2, first.LastScanHeaderReads);
+            var second = new LibraryIndex(_root, _cache) { FeatureExtractor = fx };
+            var l2 = second.ScanAsync(CancellationToken.None).Result;
+            Assert.Equal(0, second.LastScanHeaderReads);
+
+            var a = l2.Single(e => e.Name == "A");
+            Assert.Equal(0, a.Sex);
+            Assert.Equal(7, a.AnimGroup); Assert.Equal(8, a.AnimCategory); Assert.Equal(9, a.AnimNo);
+            Assert.Equal(new[] { 3f, 0f }, a.Features!.Values);
+            Assert.Equal(new[] { 0.5f }, a.Features.Fingerprint);
+            var j = l2.Single(e => e.Name == "Junk");
+            Assert.Equal(1, j.Sex);
+            Assert.Equal(-1, j.AnimGroup);
+            Assert.Null(j.Features);
+        }
+
+        [Fact]
         public void Empty_or_missing_root_gives_empty_list()
         {
             var idx = new LibraryIndex(Path.Combine(_root, "nope"), _cache);

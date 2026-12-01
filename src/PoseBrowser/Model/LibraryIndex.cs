@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using HS2SandboxPlugin.PoseBrowserNext.Model.Suggest;
 
 namespace HS2SandboxPlugin.PoseBrowserNext.Model
 {
@@ -17,6 +18,11 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
         public int DataPosition;
         public int ThumbWidth, ThumbHeight;
         public long ModifiedTicks, CreatedTicks, Size;
+        /// <summary>Sex the pose was saved from (0 male, 1 female), -1 unknown.</summary>
+        public int Sex = -1;
+        /// <summary>Base animation (Studio group/category/no); AnimGroup = -1 when the pose data is unreadable.</summary>
+        public int AnimGroup = -1, AnimCategory, AnimNo;
+        public PoseFeatures? Features;
 
         /// <summary>Thumbnail aspect (w/h); 1 when unknown.</summary>
         public float Aspect => ThumbWidth > 0 && ThumbHeight > 0 ? ThumbWidth / (float)ThumbHeight : 1f;
@@ -28,7 +34,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
     {
         public const string BackupFolder = "!_AutoBackup";
         private const string CacheMagic = "PBIDX";
-        private const int CacheVersion = 1;
+        private const int CacheVersion = 2;
 
         private readonly string _root;
         private readonly string _cachePath;
@@ -43,6 +49,9 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
         }
 
         public string Root => _root;
+
+        /// <summary>Computes posture features from parsed pose data on the scan worker (null = none). Set before scanning.</summary>
+        public Func<PoseData, int, PoseFeatures?>? FeatureExtractor { get; set; }
 
         public IReadOnlyList<PoseEntry> Snapshot => _snapshot;
 
@@ -210,10 +219,22 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
         private PoseEntry? ReadEntry(string full, FileInfo? fi = null)
         {
             if (!File.Exists(full) || IsInBackup(full)) return null;
-            if (!PoseFileHeader.TryRead(full, out var h)) return null;
+            var data = PoseData.TryReadFile(full, out var h);
+            if (h.Name == null) return null; // header unreadable → not a pose file
             fi ??= new FileInfo(full);
+            PoseFeatures? features = null;
+            if (data != null && FeatureExtractor != null)
+            {
+                try { features = FeatureExtractor(data, h.Sex); }
+                catch (Exception) { features = null; } // a bad pose must never break the scan
+            }
             return new PoseEntry
             {
+                Sex = h.Sex,
+                AnimGroup = data != null ? data.Group : -1,
+                AnimCategory = data?.Category ?? 0,
+                AnimNo = data?.No ?? 0,
+                Features = features,
                 FullPath = fi.FullName,
                 RelPath = Rel(fi.FullName),
                 Name = h.Name ?? "",
@@ -259,8 +280,13 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
                         ThumbHeight = br.ReadInt32(),
                         ModifiedTicks = br.ReadInt64(),
                         CreatedTicks = br.ReadInt64(),
-                        Size = br.ReadInt64()
+                        Size = br.ReadInt64(),
+                        Sex = br.ReadInt32(),
+                        AnimGroup = br.ReadInt32(),
+                        AnimCategory = br.ReadInt32(),
+                        AnimNo = br.ReadInt32()
                     };
+                    if (br.ReadBoolean()) e.Features = PoseFeatures.Deserialize(br);
                     map[e.RelPath] = e;
                 }
             }
@@ -293,6 +319,12 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
                         bw.Write(e.ModifiedTicks);
                         bw.Write(e.CreatedTicks);
                         bw.Write(e.Size);
+                        bw.Write(e.Sex);
+                        bw.Write(e.AnimGroup);
+                        bw.Write(e.AnimCategory);
+                        bw.Write(e.AnimNo);
+                        bw.Write(e.Features != null);
+                        e.Features?.Serialize(bw);
                     }
                 }
                 if (File.Exists(_cachePath)) File.Delete(_cachePath);
