@@ -29,4 +29,9 @@
       <Link>pose-icon.png</Link>
     </EmbeddedResource>
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(SrcRoot)PoseBrowser\Model\Suggest\Data\*.tsv">
+      <LogicalName>PoseBrowserNext.Suggest.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
 </Project>

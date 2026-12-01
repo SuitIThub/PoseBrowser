@@ -17,4 +17,9 @@
     <Compile Include="..\..\src\PoseBrowser\Layout\**\*.cs" LinkBase="Linked\Layout" />
     <Compile Include="..\..\src\PoseBrowser\Ui\Style\**\*.cs" LinkBase="Linked\Style" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\src\PoseBrowser\Model\Suggest\Data\*.tsv">
+      <LogicalName>PoseBrowserNext.Suggest.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
 </Project>
