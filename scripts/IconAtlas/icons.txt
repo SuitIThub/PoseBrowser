@@ -63,3 +63,5 @@ square
 folder-tree
 arrow-up
 arrow-down
+shuffle
+maximize-2

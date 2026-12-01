@@ -28,6 +28,13 @@ namespace HS2SandboxPlugin
         public static ConfigEntry<KeyboardShortcut>? HotkeyUndo;
         public static ConfigEntry<KeyboardShortcut>? HotkeyRedo;
         public static ConfigEntry<KeyboardShortcut>? HotkeyToggleUndockedStash;
+        public static ConfigEntry<KeyboardShortcut>? HotkeyRandomPose;
+        public static ConfigEntry<KeyboardShortcut>? HotkeyToggleFavorite;
+        public static ConfigEntry<KeyboardShortcut>? HotkeyCaptureCurrent;
+        public static ConfigEntry<KeyboardShortcut>? HotkeyOpenCapture;
+        public static ConfigEntry<KeyboardShortcut>? HotkeyFocusSearch;
+        public static ConfigEntry<KeyboardShortcut>? HotkeyToggleReview;
+        public static ConfigEntry<KeyboardShortcut>? HotkeyApplySelected;
 
         public static void Register(ConfigFile cfg)
         {
@@ -61,7 +68,7 @@ namespace HS2SandboxPlugin
             AutoCaptureDelaySeconds = cfg.Bind(
                 "Pose Browser",
                 "Auto-capture delay (seconds)",
-                2f,
+                1.5f,
                 new ConfigDescription(
                     "Pause after applying each pose before taking a thumbnail during Auto-capture. Editable in Pose Browser → Options.",
                     new AcceptableValueRange<float>(0.5f, 30f)));
@@ -162,6 +169,15 @@ namespace HS2SandboxPlugin
                 new KeyboardShortcut(KeyCode.None),
                 new ConfigDescription(
                     "Open or close the floating pose stash window (undocked). " + windowHk));
+            ConfigEntry<KeyboardShortcut> Hk(string name, string what) =>
+                cfg.Bind(KeyboardSection, name, new KeyboardShortcut(KeyCode.None), new ConfigDescription(what + " " + windowHk));
+            HotkeyRandomPose = Hk("Random pose", "Apply a random pose from the current view.");
+            HotkeyToggleFavorite = Hk("Toggle favourite", "Add or remove the current pose from the favourites.");
+            HotkeyCaptureCurrent = Hk("Smart capture current pose", "Capture a new thumbnail of the current pose with Smart Capture.");
+            HotkeyOpenCapture = Hk("Open smart capture", "Open the Smart Capture dialog for the selection or the current view.");
+            HotkeyFocusSearch = Hk("Focus search", "Put the cursor into the search field.");
+            HotkeyToggleReview = Hk("Toggle tag review", "Show or hide the tag-suggestion review.");
+            HotkeyApplySelected = Hk("Apply selected poses", "Apply the selected pose(s) or group to the selected characters.");
         }
     }
 }

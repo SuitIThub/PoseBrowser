@@ -115,7 +115,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 if (sel > 0) _barText += " · " + sel + " selected";
                 if (gsel > 0) _barText += " · " + gsel + (gsel == 1 ? " group" : " groups");
             }
-            Widgets.Label(new Rect(r.x, r.y, r.width - Kit.S(150), r.height), _barText, dim: true);
+            Widgets.Label(new Rect(r.x, r.y, r.width - Kit.S(230), r.height), _barText, dim: true);
             float s = r.height;
             Rect zin = new Rect(r.xMax - s, r.y, s, s);
             Rect slider = new Rect(zin.x - Kit.S(90), r.y, Kit.S(86), s);
@@ -125,7 +125,11 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             float nv = Widgets.Slider(slider, o.RowHeight, 60, 400);
             if (!Mathf.Approximately(nv, o.RowHeight)) SetZoom(nv);
             if (Widgets.IconButton(zin, "zoom-in", "Larger")) SetZoom(o.RowHeight + 30);
-            if (sel + gsel > 0 && Widgets.IconButton(new Rect(zout.x - s - Kit.S(6), r.y, s, s), "x", "Clear selection"))
+            Rect nextR = new Rect(zout.x - s - Kit.S(10), r.y, s, s);
+            Rect prevR = new Rect(nextR.x - s - Kit.S(2), r.y, s, s);
+            if (Widgets.IconButton(prevR, "chevron-left", "Previous pose (applies it)")) Step(-1);
+            if (Widgets.IconButton(nextR, "chevron-right", "Next pose (applies it)")) Step(1);
+            if (sel + gsel > 0 && Widgets.IconButton(new Rect(prevR.x - s - Kit.S(6), r.y, s, s), "x", "Clear selection"))
             {
                 C.SelectedPoses.Clear();
                 C.SelectedGroups.Clear();
@@ -399,18 +403,36 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             _w.InspectorView.ShowSelection();
         }
 
-        /// <summary>Hotkey step: next/previous pose in display order, applied to the selected characters.</summary>
-        public void Step(int delta)
+        /// <summary>Next/previous pose in display order (hotkeys, gallery bar, radial menu); <paramref name="apply"/> puts it
+        /// on the selected characters, otherwise it is only selected.</summary>
+        public void Step(int delta, bool apply = true)
         {
             if (_displayOrder.Count == 0) return;
             int at = C.AnchorPose >= 0 ? _displayOrder.IndexOf(C.AnchorPose) : -1;
             int next = at < 0 ? (delta > 0 ? 0 : _displayOrder.Count - 1) : Mathf.Clamp(at + delta, 0, _displayOrder.Count - 1);
-            int i = _displayOrder[next];
+            GoTo(_displayOrder[next], apply);
+        }
+
+        private readonly System.Random _random = new System.Random();
+
+        /// <summary>A random pose of the current view (never the current one twice in a row), applied.</summary>
+        public void StepRandom()
+        {
+            if (_displayOrder.Count == 0) return;
+            int i = _displayOrder[_random.Next(_displayOrder.Count)];
+            if (_displayOrder.Count > 1)
+                while (i == C.AnchorPose) i = _displayOrder[_random.Next(_displayOrder.Count)];
+            GoTo(i, true);
+        }
+
+        private void GoTo(int i, bool apply)
+        {
             C.SelectedPoses.Clear();
             C.SelectedGroups.Clear();
             C.SelectedPoses.Add(i);
             C.AnchorPose = i;
-            C.ApplyPose(C.Items[i]);
+            _w.InspectorView.ShowSelection();
+            if (apply) C.ApplyPose(C.Items[i]);
             if (_layout != null && _layout.TryGetRect(i, out var rect))
             {
                 float y = VirtualScroll.Get(ScrollId);

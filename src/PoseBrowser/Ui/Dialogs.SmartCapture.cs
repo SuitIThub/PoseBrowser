@@ -13,7 +13,12 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         public void ShowSmartCaptureStart()
         {
-            if (C.SmartPlan == null || C.SmartPlan.Images() == 0) return;
+            if (C.SmartPlan == null || C.SmartPlan.Images() == 0)
+            {
+                var skip = C.SmartPlan?.Skipped.FirstOrDefault();
+                C.Message(skip != null ? "Nothing to capture — " + skip.Name + ": " + skip.Reason : "Nothing to capture.", warn: skip != null);
+                return;
+            }
             _scNoImage = true;
             _scOld = true;
             _scAuto = false;
@@ -70,6 +75,16 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             y = ScSlider(left, y, rowH, PoseBrowserNextConfig.SmartCaptureSideAngle, "Side angle: {0}°", 0f, 90f, 5f, 1f);
             y = ScSlider(left, y, rowH, PoseBrowserNextConfig.SmartCapturePitch, "From above: {0}°", 0f, 45f, 5f, 1f);
             y = ScSlider(left, y, rowH, PoseBrowserNextConfig.SmartCaptureMargin, "Margin: {0} %", 0f, 0.2f, 0.01f, 100f);
+            if (PoseBrowserConfig.AutoCaptureDelaySeconds is { } delay)
+            {
+                float lw = Kit.S(150);
+                Widgets.Label(new Rect(left.x, y, lw, rowH), "Wait per shot: " + delay.Value.ToString("0.0") + " s", small: true);
+                float nv = Mathf.Round(Widgets.Slider(new Rect(left.x + lw + Kit.S(4), y, left.width - lw - Kit.S(4), rowH), delay.Value, 0.5f, 5f) * 10f) / 10f;
+                if (Mathf.Abs(nv - delay.Value) > 0.01f) delay.Value = nv;
+                y += rowH;
+                Widgets.Label(new Rect(left.x, y, left.width, Kit.S(16)), "Time for hair and clothes to settle · recommended 1.5 s", dim: true, small: true);
+                y += Kit.S(20);
+            }
             if (PoseBrowserNextConfig.SmartCaptureEyesToCamera is { } eyes)
             {
                 bool v = Widgets.Toggle(new Rect(left.x, y, left.width, Kit.S(20)), "Eyes look at the camera", eyes.Value,

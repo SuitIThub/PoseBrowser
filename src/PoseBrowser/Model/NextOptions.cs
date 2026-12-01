@@ -19,6 +19,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
         public bool StashFloating;
         public float StashX = 200f, StashY = 200f, StashW = 280f, StashH = 380f;
         public bool FolderSectionOpen = true;
+        public bool Minimized;
+        public float LogoX = -1f, LogoY = -1f;
 
         public string ToJson()
         {
@@ -48,6 +50,9 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
             N("stashW", StashW);
             N("stashH", StashH);
             B("folderSectionOpen", FolderSectionOpen);
+            B("minimized", Minimized);
+            N("logoX", LogoX);
+            N("logoY", LogoY);
             sb.Length--;
             return sb.Append('}').ToString();
         }
@@ -81,6 +86,9 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
             o.StashW = Clamp(F("stashW", o.StashW), 200f, 2000f);
             o.StashH = Clamp(F("stashH", o.StashH), 200f, 3000f);
             o.FolderSectionOpen = MiniJson.GetBool(d, "folderSectionOpen", true);
+            o.Minimized = MiniJson.GetBool(d, "minimized");
+            o.LogoX = F("logoX", -1f);
+            o.LogoY = F("logoY", -1f);
             return o;
         }
 

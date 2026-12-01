@@ -395,6 +395,36 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         public void ApplyGroup(string groupId) => ApplyPosesToCharacters(GroupMemberItems(groupId), groupId);
 
+        /// <summary>The pose the quick actions work on: the anchor (last stepped to / clicked), else the single selection.</summary>
+        public int CurrentPoseIndex =>
+            AnchorPose >= 0 && AnchorPose < Items.Count ? AnchorPose : SelectedPoses.Count == 1 ? SelectedPoses.First() : -1;
+
+        public void ToggleFavoriteCurrent()
+        {
+            int i = CurrentPoseIndex;
+            if (i < 0) { Message("No current pose — click or step to one first."); return; }
+            ToggleFavorite(new[] { Items[i] });
+            Message((Items[i].IsFavorite ? "Added to" : "Removed from") + " favourites: " + Items[i].DisplayName);
+        }
+
+        public void CaptureCurrentPose()
+        {
+            int i = CurrentPoseIndex;
+            if (i < 0) { Message("No current pose — click or step to one first."); return; }
+            if (SmartCaptureAvailable) StartSmartCaptureFor(new[] { i });
+            else CaptureThumbnails(new List<PoseGridItem> { Items[i] });
+        }
+
+        /// <summary>Hotkey: the selected group, or the selected pose(s), onto the selected characters.</summary>
+        public void ApplySelectedPoses()
+        {
+            if (SelectedGroups.Count == 1) { ApplyGroup(SelectedGroups.First()); return; }
+            var sel = SelectedItems();
+            if (sel.Count == 1) ApplyPose(sel[0]);
+            else if (sel.Count > 1) ApplyPosesToCharacters(sel);
+            else Message("Nothing selected.");
+        }
+
         private string? ExactGroupOf(IList<PoseGridItem> poses)
         {
             if (poses.Count == 0 || string.IsNullOrEmpty(poses[0].GroupId)) return null;

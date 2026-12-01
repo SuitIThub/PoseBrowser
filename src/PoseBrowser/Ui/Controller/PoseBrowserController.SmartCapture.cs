@@ -69,7 +69,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         private float _smartSelCheckAt;
         private int _smartSelHash;
         private object? _smartPlanResult;
-        private int _smartPlanView = -1, _smartPlanSel, _smartPlanGen, _smartPlanEntries;
+        private int _smartPlanView = -1, _smartPlanSel, _smartPlanGen, _smartPlanEntries, _smartPlanSelection;
         private readonly Dictionary<string, (long Ticks, int Gen)> _groupImageGen = new Dictionary<string, (long, int)>(StringComparer.Ordinal);
 
         /// <summary>Called from <see cref="Tick"/>: keeps <see cref="SmartPlan"/> current without per-frame work.</summary>
@@ -83,9 +83,13 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 _smartSelCheckAt = now + 0.5f;
                 _smartSelHash = SelectionHash();
             }
+            int selKey = SelectedPoses.Count * 397 + SelectedGroups.Count;
+            foreach (int i in SelectedPoses) selKey = selKey * 31 + i;
+            foreach (var g in SelectedGroups) selKey = selKey * 31 + g.GetHashCode();
             if (!ReferenceEquals(_smartPlanResult, Result) || _smartPlanView != ViewVersion || _smartPlanSel != _smartSelHash ||
-                _smartPlanGen != SmartGeneration || _smartPlanEntries != Entries.Count)
+                _smartPlanGen != SmartGeneration || _smartPlanEntries != Entries.Count || _smartPlanSelection != selKey)
             {
+                _smartPlanSelection = selKey;
                 _smartPlanResult = Result;
                 _smartPlanView = ViewVersion;
                 _smartPlanSel = _smartSelHash;
@@ -145,7 +149,11 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             }
         }
 
-        private CapturePlan BuildSmartPlan()
+        /// <summary>Plan for the selection of the current view, or the whole view when nothing in it is selected.</summary>
+        private CapturePlan BuildSmartPlan() =>
+            BuildSmartPlan(CaptureScope.Resolve(Result.Matches, SelectedPoses, SelectedGroups, g => GroupMembers(g)));
+
+        private CapturePlan BuildSmartPlan(IReadOnlyList<int> viewPoses)
         {
             var chars = _dataService.GetSelectedCharacters().Where(c => c != null).ToList();
             var poses = new List<CapturePoseIn>(Items.Count);
@@ -162,7 +170,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             foreach (var g in _groupDb.GroupsById.Values)
                 groups.Add(new CaptureGroupIn { Id = g.Id, Name = g.Name ?? "", Members = GroupMembers(g.Id).ToArray(), ImageGen = GroupImageGen(g.Id) });
             var singleByGender = new Dictionary<string, string?>(StringComparer.Ordinal);
-            return CapturePlanner.Plan(Result.Matches, poses, groups, SmartGeneration, idx => AssignReason(idx, chars, singleByGender));
+            return CapturePlanner.Plan(viewPoses, poses, groups, SmartGeneration, idx => AssignReason(idx, chars, singleByGender));
         }
 
         /// <param name="singleCache">A single pose's answer depends only on its Male/Female tag: cached per rebuild.</param>
@@ -214,10 +222,10 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             public string? Error;
         }
 
-        private List<SmartJob> ResolveJobs(ISet<CaptureClass> chosen, out int skipped)
+        private List<SmartJob> ResolveJobs(ISet<CaptureClass> chosen, out int skipped, IReadOnlyList<int>? only = null)
         {
             _characterConfig.ReloadFromDisk();
-            var plan = BuildSmartPlan();
+            var plan = only != null ? BuildSmartPlan(only) : BuildSmartPlan();
             skipped = plan.Skipped.Count;
             // resolve to item references now: saving a thumbnail reorders the library, so indices go stale mid-run
             return plan.Chosen(chosen).Select(j => new SmartJob
@@ -238,10 +246,29 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             return snap;
         }
 
-        public void StartSmartCapture(ISet<CaptureClass> chosen, bool loadMainItem)
+        private static readonly HashSet<CaptureClass> AllClasses =
+            new HashSet<CaptureClass> { CaptureClass.NoImage, CaptureClass.OldImage, CaptureClass.AutoCaptured };
+
+        /// <summary>Captures exactly these poses (all classes) without the dialog: Save new pose, Update + image, the
+        /// radial menu and its hotkey.</summary>
+        public void StartSmartCaptureFor(IReadOnlyList<int> poses)
+        {
+            if (poses.Count == 0) return;
+            StartSmartCapture(AllClasses, PoseBrowserNextConfig.SmartCaptureLoadMainItem?.Value ?? true, poses);
+        }
+
+        public void StartSmartCapture(ISet<CaptureClass> chosen, bool loadMainItem) => StartSmartCapture(chosen, loadMainItem, null);
+
+        private void StartSmartCapture(ISet<CaptureClass> chosen, bool loadMainItem, IReadOnlyList<int>? only)
         {
             if (SmartCaptureActive || _thumbCapture.IsActive) { Message("A capture is already running."); return; }
-            var jobs = ResolveJobs(chosen, out int skipped);
+            var jobs = ResolveJobs(chosen, out int skipped, only);
+            if (jobs.Count == 0 && only != null)
+            {
+                var why = BuildSmartPlan(only).Skipped.FirstOrDefault();
+                Message(why != null ? "Cannot capture " + why.Name + ": " + why.Reason : "Nothing to capture.", warn: why != null);
+                return;
+            }
             if (jobs.Count == 0) { EndSmartPreview(true); Message("Nothing to capture."); return; }
             if (Camera.main == null) { EndSmartPreview(true); Message("No camera found.", warn: true); return; }
             // a preview hands over its snapshot: the run must restore the scene from before the preview
@@ -671,6 +698,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         }
 #else
         public void StartSmartCapture(ISet<CaptureClass> chosen, bool loadMainItem) => Message("Smart capture is available in HS2 and AI only.");
+        public void StartSmartCaptureFor(IReadOnlyList<int> poses) => Message("Smart capture is available in HS2 and AI only.");
         public bool SmartPreviewActive => false;
         public bool SmartPreviewBusy => false;
         public Texture2D? SmartPreviewImage => null;

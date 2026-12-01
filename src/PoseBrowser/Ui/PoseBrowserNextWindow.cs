@@ -11,7 +11,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 {
     /// <summary>PoseBrowser Next window (spec §5): header, filter column · gallery · inspector. Rect-cut layout only,
     /// so nothing can push the window wider; side columns collapse automatically when space runs out.</summary>
-    public sealed class PoseBrowserNextWindow : SubWindow
+    public sealed partial class PoseBrowserNextWindow : SubWindow
     {
         internal PoseBrowserController C = null!;
         internal ThumbnailCache Thumbs = new ThumbnailCache();
@@ -116,9 +116,36 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             if (GUIUtility.keyboardControl != 0) return;
             if (PoseBrowserConfig.HotkeyUndo is { } u && u.Value.MainKey != KeyCode.None && u.Value.IsDown()) C.Undo();
             if (PoseBrowserConfig.HotkeyRedo is { } r && r.Value.MainKey != KeyCode.None && r.Value.IsDown()) C.Redo();
-            if (PoseBrowserConfig.HotkeyNextPose is { } n && n.Value.MainKey != KeyCode.None && n.Value.IsDown()) _gallery.Step(1);
-            if (PoseBrowserConfig.HotkeyPrevPose is { } p && p.Value.MainKey != KeyCode.None && p.Value.IsDown()) _gallery.Step(-1);
+            if (Down(PoseBrowserConfig.HotkeyNextPose)) _gallery.Step(1);
+            if (Down(PoseBrowserConfig.HotkeyPrevPose)) _gallery.Step(-1);
+            if (Down(PoseBrowserConfig.HotkeyNextBrowse)) _gallery.Step(1, apply: false);
+            if (Down(PoseBrowserConfig.HotkeyPrevBrowse)) _gallery.Step(-1, apply: false);
+            if (Down(PoseBrowserConfig.HotkeyToggleMinimize)) SetMinimized(!Minimized);
+            if (Down(PoseBrowserConfig.HotkeyRandomPose)) _gallery.StepRandom();
+            if (Down(PoseBrowserConfig.HotkeyToggleFavorite)) C.ToggleFavoriteCurrent();
+            if (Down(PoseBrowserConfig.HotkeyCaptureCurrent)) C.CaptureCurrentPose();
+            if (Down(PoseBrowserConfig.HotkeyApplySelected)) C.ApplySelectedPoses();
+            if (Down(PoseBrowserConfig.HotkeyOpenCapture))
+            {
+                SetMinimized(false);
+                Dialogs.ShowSmartCaptureStart();
+            }
+            if (Down(PoseBrowserConfig.HotkeyFocusSearch))
+            {
+                SetMinimized(false);
+                _focusSearchPending = true;
+            }
+            if (Down(PoseBrowserConfig.HotkeyToggleReview) && C.SuggestionsEnabled)
+            {
+                SetMinimized(false);
+                ReviewMode = !ReviewMode;
+            }
         }
+
+        private bool _focusSearchPending;
+
+        private static bool Down(BepInEx.Configuration.ConfigEntry<BepInEx.Configuration.KeyboardShortcut>? e) =>
+            e != null && e.Value.MainKey != KeyCode.None && e.Value.IsDown();
 
         // ------------------------------------------------------------------ drawing
 
@@ -132,6 +159,11 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             {
                 // the window steps aside so the scene is visible; only the progress panel is drawn
                 DrawSmartProgress();
+                return;
+            }
+            if (Minimized)
+            {
+                DrawMinimized();
                 return;
             }
             if (C.CaptureActive)
@@ -204,6 +236,11 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 Gfx.Rect(all, Kit.WindowBg * new Color(1, 1, 1, t.PanelAlpha), t.RadiusWindow);
                 Gfx.Outline(all, Kit.Border, t.RadiusWindow, Mathf.Max(1f, t.BorderWidth));
             }
+            if (_focusSearchPending && Event.current.type == EventType.Layout)
+            {
+                _focusSearchPending = false;
+                GUI.FocusControl("pb_search");
+            }
             Box rest = all.B();
             Box header = RectCut.CutTop(ref rest, t.HeaderH);
             DrawHeader(header.R());
@@ -226,7 +263,9 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             float pad = t.Pad;
             Rect closeR = new Rect(r.xMax - pad - icon, r.center.y - icon * 0.5f, icon, icon);
             Rect moreR = new Rect(closeR.x - Kit.S(2) - icon, closeR.y, icon, icon);
+            Rect minR = new Rect(moreR.x - Kit.S(2) - icon, closeR.y, icon, icon);
             if (Widgets.IconButton(closeR, "x", "Close")) SetVisibleFromUi(false);
+            if (Widgets.IconButton(minR, "minus", "Minimize to the floating logo")) SetMinimized(true);
             if (Widgets.IconButton(moreR, "ellipsis", "More", Menus.IsOpenFor("pb_main")))
                 Menus.Toggle("pb_main", new Vector2(moreR.x, moreR.yMax + Kit.S(4)), Dialogs.MainMenuItems(overflow: _overflowMenuItems));
 
@@ -235,7 +274,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             Gfx.Text(new Rect(titleR.x + Kit.S(24), r.y, Kit.S(60), h), "Poses", Kit.Title, Kit.Text);
 
             // middle: character tabs (p1), undo/redo (p2), column toggles (p3) — overflow into the menu
-            float x0 = titleR.x + Kit.S(84), x1 = moreR.x - Kit.S(6);
+            float x0 = titleR.x + Kit.S(84), x1 = minR.x - Kit.S(6);
             _headerItems.Clear();
             _headerTabKeys.Clear();
             var tabs = CharacterTabs();

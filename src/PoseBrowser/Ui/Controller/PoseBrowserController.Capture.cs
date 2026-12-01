@@ -52,6 +52,29 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 Message("Select the character whose pose you want to save.");
                 return;
             }
+            if (SmartCaptureAvailable)
+            {
+                // save first (with a placeholder image), then Smart Capture frames the new pose(s)
+                var tiny = new Texture2D(1, 1, TextureFormat.RGB24, false);
+                byte[] placeholder = tiny.EncodeToPNG();
+                UnityEngine.Object.Destroy(tiny);
+                var saved = new List<string>();
+                foreach (var oci in chars)
+                {
+                    string stem = chars.Count == 1 ? name : $"{name} — {PoseDataService.GetOCICharDisplayName(oci)}";
+                    string file = PoseDataService.GetUniqueFilePath(Path.Combine(folderFull, (PoseDataService.SanitizeFileName(stem) is { Length: > 0 } s ? s : "pose") + ".png"));
+                    if (_dataService.SavePose(file, name, placeholder, oci))
+                    {
+                        Library.NotifyChanged(file);
+                        saved.Add(file);
+                    }
+                }
+                RefreshMetadata();
+                var idx = saved.Select(IndexOfPath).Where(i => i >= 0).ToList();
+                if (idx.Count > 0) StartSmartCaptureFor(idx);
+                else if (saved.Count == 0) Message("Saving failed.", warn: true);
+                return;
+            }
             _thumbCapture.StartCapture(Host,
                 new List<PoseGridItem> { new PoseGridItem { FilePath = Path.Combine(folderFull, name + ".png"), DisplayName = name } },
                 onApplyItem: _ => { },
@@ -79,6 +102,13 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             if (!newThumb)
             {
                 DoUpdatePose(item, null);
+                return;
+            }
+            if (SmartCaptureAvailable)
+            {
+                DoUpdatePose(item, null);
+                int i = IndexOfPath(item.FilePath);
+                if (i >= 0) StartSmartCaptureFor(new[] { i });
                 return;
             }
             _thumbCapture.StartCapture(Host, new List<PoseGridItem> { item }, _ => { }, (it, png) => DoUpdatePose(it, png), () => { });

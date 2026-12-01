@@ -129,8 +129,17 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             return y + Kit.S(4);
         }
 
+        /// <summary>Smart Capture for these poses: the start dialog, already limited to the selection (HS2/AI);
+        /// the old manual frame on KK/KKS.</summary>
+        private void CaptureSelection(List<PoseGridItem> items)
+        {
+            if (C.SmartCaptureAvailable) _w.Dialogs.ShowSmartCaptureStart();
+            else C.CaptureThumbnails(items);
+        }
+
         private float Preview(float w, float y, Texture2D? tex, float aspect, bool isGroup)
         {
+            if (tex != null && tex.width > 2 && tex.height > 2) aspect = tex.width / (float)tex.height; // real format (groups were fixed 3:2)
             float h = Mathf.Min(w / Mathf.Max(0.25f, aspect), Kit.S(280));
             float iw = h * aspect;
             Rect r = new Rect((w - Mathf.Min(iw, w)) * 0.5f, y, Mathf.Min(iw, w), h);
@@ -186,7 +195,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             var actions = new List<(string label, string icon, Action run, string? tip)>
             {
                 ("Update", "save", () => UpdateMenu(item), "Overwrite this pose with the first selected character"),
-                ("Image", "camera", () => C.CaptureThumbnails(new List<PoseGridItem> { item }), "Capture a new thumbnail"),
+                ("Image", "camera", () => CaptureSelection(new List<PoseGridItem> { item }), "Capture a new thumbnail (Smart Capture)"),
                 ("Items", "package", () => { C.Options.InspectorTab = 3; }, "Workspace items linked to this pose"),
             };
             y = ActionButtons(w, y, actions);
@@ -232,7 +241,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             var actions = new List<(string, string, Action, string?)>
             {
                 ("Group", "group", () => _w.Dialogs.Prompt("Group poses", C.SuggestGroupName(sel), "Group name", n => C.CreateGroup(sel, n)), canGroup ? "Make these poses one group card" : "Needs two or more ungrouped poses"),
-                ("Images", "camera", () => C.CaptureThumbnails(sel), "Capture thumbnails one after another"),
+                ("Images", "camera", () => CaptureSelection(sel), "Capture thumbnails of the selected poses (Smart Capture)"),
                 ("Favourite", "star", () => C.ToggleFavorite(sel), null),
             };
             y = ActionButtons(w, y, actions);
@@ -292,11 +301,16 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             y = TagEditor(w, y, g.Tags.OrderBy(t => t, StringComparer.OrdinalIgnoreCase).ToList(), t => true, (t, add) => C.SetGroupTag(new[] { g.Id }, t, add), "GROUP TAGS");
             y = SuggestedChips(w, y, C.SuggestionsForGroup(g.Id));
             bool canCap = C.CanCaptureGroup(g, out string? capWhy);
-            var actions = new List<(string, string, Action, string?)>
-            {
-                ("Card image", "camera", () => C.CaptureGroupImage(g), "Apply the group and capture the image shown on the group card"),
-                ("Pose images", "images", () => { if (canCap) C.CaptureMemberThumbnails(g); else C.Message("Cannot capture — " + capWhy); }, canCap ? "One thumbnail per pose; the other characters are shown in plain colour" : capWhy),
-            };
+            var actions = C.SmartCaptureAvailable
+                ? new List<(string, string, Action, string?)>
+                {
+                    ("Capture", "camera", () => _w.Dialogs.ShowSmartCaptureStart(), "Smart Capture: the group card image plus one image per member"),
+                }
+                : new List<(string, string, Action, string?)>
+                {
+                    ("Card image", "camera", () => C.CaptureGroupImage(g), "Apply the group and capture the image shown on the group card"),
+                    ("Pose images", "images", () => { if (canCap) C.CaptureMemberThumbnails(g); else C.Message("Cannot capture — " + capWhy); }, canCap ? "One thumbnail per pose; the other characters are shown in plain colour" : capWhy),
+                };
             y = ActionButtons(w, y, actions);
             y = MoreButton(w, y, new List<MenuItem>
             {
