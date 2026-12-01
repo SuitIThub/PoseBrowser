@@ -49,6 +49,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Suggest
         public bool IsNewTag;
         public string? NewTagCategory;
         public bool Preselected;
+        /// <summary>UI cache for the tooltip text (built once on first hover/draw).</summary>
+        public string? UiTip;
     }
 
     public sealed class TagBucket

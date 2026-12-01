@@ -372,6 +372,39 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                     y += rowH + Kit.S(8);
                 }
 #endif
+                Widgets.Section(new Rect(0, y, w, Kit.S(18)), "TAG SUGGESTIONS");
+                y += Kit.S(22);
+                if (PoseBrowserNextConfig.SuggestionsEnabled is { } se)
+                {
+                    bool v = Widgets.Toggle(new Rect(0, y, w, Kit.S(20)), "Suggest tags (posture, gender, names, similar poses)", se.Value);
+                    if (v != se.Value) se.Value = v;
+                    y += Kit.S(24);
+                }
+                if (PoseBrowserNextConfig.SuggestionsMinScore is { } ms)
+                {
+                    Widgets.Label(new Rect(0, y, Kit.S(170), rowH), "Minimum certainty: " + Mathf.RoundToInt(ms.Value * 100) + " %", small: true);
+                    float nv = Mathf.Round(Widgets.Slider(new Rect(Kit.S(174), y, w - Kit.S(174), rowH), ms.Value, 0.3f, 0.9f) * 20f) / 20f;
+                    if (Mathf.Abs(nv - ms.Value) > 0.001f) ms.Value = nv;
+                    y += rowH + Kit.S(4);
+                }
+                if (Widgets.Button(new Rect(0, y, Kit.S(220), rowH), "Reset rejected suggestions", "refresh-cw", ButtonKind.Ghost,
+                        tooltip: "Suggestions you unchecked or right-clicked away come back"))
+                    Confirm("Reset rejected suggestions", "Show all suggestions you rejected again?", "Reset", () => { C.ResetRejections(); ShowSettings(); });
+                y += rowH + Kit.S(8);
+                if (PoseBrowserNextConfig.TranslateNames is { } tn)
+                {
+                    bool v = Widgets.Toggle(new Rect(0, y, w, Kit.S(20)), "Translate Japanese/Chinese names (XUnity AutoTranslator)", tn.Value,
+                        tooltip: StudioAutoTranslation.IsAvailable ? "Uses XUnity AutoTranslator's online translation; results are cached" : "XUnity AutoTranslator is not installed");
+                    if (v != tn.Value) tn.Value = v;
+                    y += Kit.S(24);
+                }
+                if (PoseBrowserNextConfig.ShowTranslatedNames is { } sn)
+                {
+                    bool v = Widgets.Toggle(new Rect(0, y, w, Kit.S(20)), "Show translated names", sn.Value);
+                    if (v != sn.Value) sn.Value = v;
+                    y += Kit.S(28);
+                }
+
                 Widgets.Section(new Rect(0, y, w, Kit.S(18)), "HOTKEYS");
                 y += Kit.S(22);
                 Gfx.Text(new Rect(0, y, w, Kit.S(34)), "Assign them in Configuration Manager → Pose Browser · Keyboard shortcuts.", Wrap(), Kit.TextDim);

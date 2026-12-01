@@ -181,6 +181,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             y += rowH + Kit.S(10);
 
             y = TagEditor(w, y, item.Tags.ToList(), t => true, (t, add) => C.SetTag(new[] { item }, t, add));
+            if (idx >= 0) y = SuggestedChips(w, y, C.SuggestionsFor(idx));
 
             var actions = new List<(string label, string icon, Action run, string? tip)>
             {
@@ -226,6 +227,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             y += rowH + Kit.S(10);
             y = TagEditor(w, y, sel.SelectMany(s => s.Tags).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(t => t, StringComparer.OrdinalIgnoreCase).ToList(),
                 t => sel.All(s => s.Tags.Contains(t)), (t, add) => C.SetTag(sel, t, add));
+            y = SuggestedForMany(w, y);
             bool canGroup = sel.Count(s => string.IsNullOrEmpty(s.GroupId)) >= 2;
             var actions = new List<(string, string, Action, string?)>
             {
@@ -288,6 +290,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             y += rowH + Kit.S(10);
 
             y = TagEditor(w, y, g.Tags.OrderBy(t => t, StringComparer.OrdinalIgnoreCase).ToList(), t => true, (t, add) => C.SetGroupTag(new[] { g.Id }, t, add), "GROUP TAGS");
+            y = SuggestedChips(w, y, C.SuggestionsForGroup(g.Id));
             bool canCap = C.CanCaptureGroup(g, out string? capWhy);
             var actions = new List<(string, string, Action, string?)>
             {
@@ -305,6 +308,84 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 new MenuItem("Ungroup…", "ungroup", () => _w.Dialogs.Confirm("Ungroup", "Dissolve \"" + g.Name + "\"? The pose files stay.", "Ungroup", () => C.Ungroup(g.Id)), danger: true)
             });
             return y;
+        }
+
+        // ---------------------------------------------------------------- suggestions (spec §7.2)
+
+        private readonly List<string> _sugLabels = new List<string>();
+
+        /// <summary>Suggested tags of one pose/group: left-click adds, right-click rejects (never suggested again).</summary>
+        private float SuggestedChips(float w, float y, IReadOnlyList<Model.Suggest.Suggestion> list)
+        {
+            if (list.Count == 0) return y;
+            float chipH = Kit.S(22);
+            Widgets.Section(new Rect(0, y, w, Kit.S(18)), "SUGGESTED");
+            y += Kit.S(22);
+            _widths.Clear();
+            _sugLabels.Clear();
+            foreach (var s in list)
+            {
+                string label = s.Tag + " +";
+                _sugLabels.Add(label);
+                _widths.Add(Widgets.ChipWidth(label, null));
+            }
+            FlowWrap.Layout(_widths, w, chipH, Kit.S(4), _flow, out float h);
+            Model.Suggest.Suggestion? accept = null, reject = null;
+            for (int i = 0; i < list.Count && i < _flow.Count; i++)
+            {
+                var s = list[i];
+                var rr = new Rect(_flow[i].X, y + _flow[i].Y, _flow[i].W, _flow[i].H);
+                var click = Widgets.Chip(rr, _sugLabels[i], null, s.Preselected ? ChipState.Include : ChipState.Neutral,
+                    Mathf.RoundToInt(s.Score * 100) + "% · " + string.Join(" · ", s.Reasons) + (s.IsNewTag ? "\n(new tag)" : "") + "\nClick: add · right-click: not this one");
+                if (click == ChipClick.Left) accept = s;
+                if (click == ChipClick.Right) reject = s;
+            }
+            if (accept != null) AcceptOne(new[] { accept });
+            if (reject != null) C.RejectSuggestion(reject);
+            return y + h + Kit.S(8);
+        }
+
+        /// <summary>Multi-selection: tags suggested for more than half of the selected poses.</summary>
+        private float SuggestedForMany(float w, float y)
+        {
+            if (C.Suggestions == null || C.SelectedPoses.Count < 2) return y;
+            var byTag = new Dictionary<string, List<Model.Suggest.Suggestion>>(StringComparer.OrdinalIgnoreCase);
+            foreach (int i in C.SelectedPoses)
+                foreach (var s in C.SuggestionsFor(i))
+                {
+                    if (!byTag.TryGetValue(s.Tag, out var l)) byTag[s.Tag] = l = new List<Model.Suggest.Suggestion>();
+                    l.Add(s);
+                }
+            var common = byTag.Where(kv => kv.Value.Count * 2 > C.SelectedPoses.Count).OrderByDescending(kv => kv.Value.Count).ToList();
+            if (common.Count == 0) return y;
+            float chipH = Kit.S(22);
+            Widgets.Section(new Rect(0, y, w, Kit.S(18)), "SUGGESTED");
+            y += Kit.S(22);
+            _widths.Clear();
+            _sugLabels.Clear();
+            foreach (var kv in common)
+            {
+                _sugLabels.Add(kv.Key + " +");
+                _widths.Add(Widgets.ChipWidth(kv.Key + " +", kv.Value.Count));
+            }
+            FlowWrap.Layout(_widths, w, chipH, Kit.S(4), _flow, out float h);
+            List<Model.Suggest.Suggestion>? accept = null;
+            for (int i = 0; i < common.Count && i < _flow.Count; i++)
+            {
+                var rr = new Rect(_flow[i].X, y + _flow[i].Y, _flow[i].W, _flow[i].H);
+                if (Widgets.Chip(rr, _sugLabels[i], common[i].Value.Count, ChipState.Neutral,
+                        "Suggested for " + common[i].Value.Count + " of " + C.SelectedPoses.Count + " — click to add it to those") == ChipClick.Left)
+                    accept = common[i].Value;
+            }
+            if (accept != null) AcceptOne(accept);
+            return y + h + Kit.S(8);
+        }
+
+        private void AcceptOne(IList<Model.Suggest.Suggestion> list)
+        {
+            var first = list[0];
+            if (first.IsNewTag) _w.Dialogs.ShowNewTag(first.Tag, first.NewTagCategory, (name, cat) => C.AcceptSuggestions(list, new Model.Suggest.Suggestion[0], name, cat));
+            else C.AcceptSuggestions(list, new Model.Suggest.Suggestion[0]);
         }
 
         // ---------------------------------------------------------------- shared pieces
