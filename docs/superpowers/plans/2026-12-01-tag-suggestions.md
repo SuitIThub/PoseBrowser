@@ -374,7 +374,7 @@ The UI (review view, inspector chips) sits on top of the existing kit. Translati
 - Modify:
   - `src/PoseBrowser/Ui/Controller/PoseBrowserController.cs`: the `Update` loop polls the runner; requests after scan adoption and after a 2 s debounce on tag/group changes; `FacetItem.NameLower` also contains the translated name.
   - `src/PoseBrowser/PoseBrowserNextConfig.cs`: entries `Suggestions / Enabled` (true), `Suggestions / Min score` (0.55, range 0.3–0.9), `Translation / Translate CJK names (XUnity AutoTranslator)` (true), `Translation / Show translated names` (true).
-  - `src/PoseBrowser/Ui/GalleryView.cs` and `Inspector.cs`: display the name through `C.DisplayNameOf(item)`.
+  - `src/PoseBrowser/Ui/GalleryView.cs`, `Inspector.cs` and `FilterColumn.cs` (folder tree): display names through `C.DisplayNameOf(item)` / `C.DisplayFolderName(seg)`. The original name appears in the tile tooltip and as a second line in the inspector when it differs.
 - Test: `tests/PoseBrowser.Tests/TranslationCacheTests.cs`
 
 **Interfaces:**
