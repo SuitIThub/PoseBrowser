@@ -35,6 +35,7 @@ namespace HS2SandboxPlugin
 
             _gui = gameObject.AddComponent<SandboxGUI>();
             gameObject.AddComponent<HS2SandboxPlugin.PoseBrowserNext.Ui.KitPreviewWindow>();
+            gameObject.AddComponent<HS2SandboxPlugin.PoseBrowserNext.Integration.SkeletonDumpProbe>();
             var pbWindow = gameObject.AddComponent<HS2SandboxPlugin.PoseBrowserNext.Ui.PoseBrowserNextWindow>();
             HS2SandboxPlugin.PoseBrowserNext.PoseBrowserNextApi.Gui = _gui;
             _gui.RegisterWindow(SandboxWindowKeys.PoseBrowser, pbWindow, initialVisible: false);
