@@ -11,17 +11,22 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
     {
         private bool _scNoImage = true, _scOld = true, _scAuto, _scMainItem = true;
 
-        public void ShowSmartCaptureStart()
+        /// <param name="only">Exactly these poses (inspector buttons); null = selection of the view / the whole view.</param>
+        /// <param name="expand">Groups captured as a whole when <paramref name="only"/> is given.</param>
+        public void ShowSmartCaptureStart(IReadOnlyList<int>? only = null, ISet<string>? expand = null)
         {
-            if (C.SmartPlan == null || C.SmartPlan.Images() == 0)
+            C.SetCaptureScope(only, expand);
+            var plan0 = C.DialogPlan;
+            if (plan0 == null || plan0.Images() == 0)
             {
-                var skip = C.SmartPlan?.Skipped.FirstOrDefault();
+                C.SetCaptureScope(null, null);
+                var skip = plan0?.Skipped.FirstOrDefault();
                 C.Message(skip != null ? "Nothing to capture — " + skip.Name + ": " + skip.Reason : "Nothing to capture.", warn: skip != null);
                 return;
             }
             _scNoImage = true;
             _scOld = true;
-            _scAuto = false;
+            _scAuto = only != null; // an explicit "capture this" also re-captures auto-captured images
             _scMainItem = PoseBrowserNextConfig.SmartCaptureLoadMainItem?.Value ?? true;
             OpenCustom("Smart capture", 900, 560, DrawSmartCaptureStart);
             C.BeginSmartPreview(ScChosen(), _scMainItem);
@@ -38,10 +43,11 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         private float DrawSmartCaptureStart(Rect body)
         {
-            var plan = C.SmartPlan;
+            var plan = C.DialogPlan;
             Event e = Event.current;
             if (plan == null)
             {
+                C.SetCaptureScope(null, null);
                 C.EndSmartPreview(true);
                 return -1;
             }
@@ -128,6 +134,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             if (Widgets.Button(cancel, "Cancel") || esc)
             {
                 if (esc) e.Use();
+                C.SetCaptureScope(null, null);
                 C.EndSmartPreview(true);
                 return -1;
             }

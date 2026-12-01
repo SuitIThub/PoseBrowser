@@ -56,8 +56,10 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Capture
     public static class CapturePlanner
     {
         /// <param name="assign">null when these pose indices can be put on the selected characters, else the reason.</param>
+        /// <param name="expandGroups">Groups that become whole group jobs (null = every group); members of other groups are
+        /// captured as single poses.</param>
         public static CapturePlan Plan(IReadOnlyList<int> viewPoses, IReadOnlyList<CapturePoseIn> poses, IReadOnlyList<CaptureGroupIn> groups,
-            int currentGen, Func<IReadOnlyList<int>, string?> assign)
+            int currentGen, Func<IReadOnlyList<int>, string?> assign, ISet<string>? expandGroups = null)
         {
             var plan = new CapturePlan();
             var byIndex = new Dictionary<int, CapturePoseIn>();
@@ -69,7 +71,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Capture
             foreach (int idx in viewPoses)
             {
                 if (!byIndex.TryGetValue(idx, out var pose)) continue;
-                if (pose.GroupId != null && byId.TryGetValue(pose.GroupId, out var group) && group.Members.Length > 0)
+                if (pose.GroupId != null && byId.TryGetValue(pose.GroupId, out var group) && group.Members.Length > 0 &&
+                    (expandGroups == null || expandGroups.Contains(group.Id)))
                 {
                     if (!doneGroups.Add(group.Id)) continue;
                     string? why = assign(group.Members);

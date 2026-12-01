@@ -133,8 +133,12 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         /// the old manual frame on KK/KKS.</summary>
         private void CaptureSelection(List<PoseGridItem> items)
         {
-            if (C.SmartCaptureAvailable) _w.Dialogs.ShowSmartCaptureStart();
-            else C.CaptureThumbnails(items);
+            if (!C.SmartCaptureAvailable) { C.CaptureThumbnails(items); return; }
+            var idx = items.Select(it => C.IndexOfPath(it.FilePath)).Where(i => i >= 0).ToList();
+            foreach (var g in C.SelectedGroups)
+                foreach (int m in C.GroupMembers(g))
+                    if (!idx.Contains(m)) idx.Add(m);
+            _w.Dialogs.ShowSmartCaptureStart(idx, new HashSet<string>(C.SelectedGroups, StringComparer.Ordinal));
         }
 
         private float Preview(float w, float y, Texture2D? tex, float aspect, bool isGroup)
@@ -304,7 +308,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             var actions = C.SmartCaptureAvailable
                 ? new List<(string, string, Action, string?)>
                 {
-                    ("Capture", "camera", () => _w.Dialogs.ShowSmartCaptureStart(), "Smart Capture: the group card image plus one image per member"),
+                    ("Capture", "camera", () => _w.Dialogs.ShowSmartCaptureStart(C.GroupMembers(g.Id), new HashSet<string> { g.Id }), "Smart Capture: the group card image plus one image per member"),
                 }
                 : new List<(string, string, Action, string?)>
                 {

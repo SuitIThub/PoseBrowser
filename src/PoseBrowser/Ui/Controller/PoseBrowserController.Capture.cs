@@ -71,7 +71,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 }
                 RefreshMetadata();
                 var idx = saved.Select(IndexOfPath).Where(i => i >= 0).ToList();
-                if (idx.Count > 0) StartSmartCaptureFor(idx);
+                if (idx.Count > 0) StartSmartCaptureFor(idx, "Saved \"" + name + "\"");
                 else if (saved.Count == 0) Message("Saving failed.", warn: true);
                 return;
             }
@@ -108,7 +108,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             {
                 DoUpdatePose(item, null);
                 int i = IndexOfPath(item.FilePath);
-                if (i >= 0) StartSmartCaptureFor(new[] { i });
+                if (i >= 0) StartSmartCaptureFor(new[] { i }, "Updated \"" + item.DisplayName + "\"");
                 return;
             }
             _thumbCapture.StartCapture(Host, new List<PoseGridItem> { item }, _ => { }, (it, png) => DoUpdatePose(it, png), () => { });

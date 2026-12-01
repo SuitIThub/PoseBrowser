@@ -111,7 +111,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         private string BuildSmartTooltip()
         {
             var plan = SmartPlan;
-            if (plan == null || plan.Skipped.Count == 0) return "Capture thumbnails for everything in view automatically";
+            if (plan == null || plan.Skipped.Count == 0) return "Smart Capture for the selected poses — or everything in view when nothing is selected";
             var lines = plan.Skipped.Take(8).Select(s => s.Name + ": " + s.Reason).ToList();
             if (plan.Skipped.Count > 8) lines.Add("… and " + (plan.Skipped.Count - 8) + " more");
             return "Skipped with the selected characters:\n" + string.Join("\n", lines);
@@ -153,7 +153,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         private CapturePlan BuildSmartPlan() =>
             BuildSmartPlan(CaptureScope.Resolve(Result.Matches, SelectedPoses, SelectedGroups, g => GroupMembers(g)));
 
-        private CapturePlan BuildSmartPlan(IReadOnlyList<int> viewPoses)
+        private CapturePlan BuildSmartPlan(IReadOnlyList<int> viewPoses, ISet<string>? expandGroups = null)
         {
             var chars = _dataService.GetSelectedCharacters().Where(c => c != null).ToList();
             var poses = new List<CapturePoseIn>(Items.Count);
@@ -170,7 +170,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             foreach (var g in _groupDb.GroupsById.Values)
                 groups.Add(new CaptureGroupIn { Id = g.Id, Name = g.Name ?? "", Members = GroupMembers(g.Id).ToArray(), ImageGen = GroupImageGen(g.Id) });
             var singleByGender = new Dictionary<string, string?>(StringComparer.Ordinal);
-            return CapturePlanner.Plan(viewPoses, poses, groups, SmartGeneration, idx => AssignReason(idx, chars, singleByGender));
+            return CapturePlanner.Plan(viewPoses, poses, groups, SmartGeneration, idx => AssignReason(idx, chars, singleByGender), expandGroups);
         }
 
         /// <param name="singleCache">A single pose's answer depends only on its Male/Female tag: cached per rebuild.</param>
@@ -222,10 +222,10 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             public string? Error;
         }
 
-        private List<SmartJob> ResolveJobs(ISet<CaptureClass> chosen, out int skipped, IReadOnlyList<int>? only = null)
+        private List<SmartJob> ResolveJobs(ISet<CaptureClass> chosen, out int skipped, IReadOnlyList<int>? only = null, ISet<string>? expand = null)
         {
             _characterConfig.ReloadFromDisk();
-            var plan = only != null ? BuildSmartPlan(only) : BuildSmartPlan();
+            var plan = only != null ? BuildSmartPlan(only, expand) : BuildSmartPlan();
             skipped = plan.Skipped.Count;
             // resolve to item references now: saving a thumbnail reorders the library, so indices go stale mid-run
             return plan.Chosen(chosen).Select(j => new SmartJob
@@ -251,22 +251,52 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         /// <summary>Captures exactly these poses (all classes) without the dialog: Save new pose, Update + image, the
         /// radial menu and its hotkey.</summary>
-        public void StartSmartCaptureFor(IReadOnlyList<int> poses)
+        private static readonly HashSet<string> NoGroups = new HashSet<string>();
+
+        /// <summary>Exactly these poses, each on its own (no group expansion), all classes — <paramref name="context"/>
+        /// prefixes the message when nothing can be captured (e.g. "Saved").</summary>
+        public void StartSmartCaptureFor(IReadOnlyList<int> poses, string? context = null)
         {
             if (poses.Count == 0) return;
-            StartSmartCapture(AllClasses, PoseBrowserNextConfig.SmartCaptureLoadMainItem?.Value ?? true, poses);
+            string pre = context != null ? context + "; image not captured — " : "";
+            if (SmartCaptureActive || _thumbCapture.IsActive) { Message(pre + "a capture is already running.", warn: context != null); return; }
+            StartSmartCapture(AllClasses, PoseBrowserNextConfig.SmartCaptureLoadMainItem?.Value ?? true, poses, NoGroups, pre);
         }
 
-        public void StartSmartCapture(ISet<CaptureClass> chosen, bool loadMainItem) => StartSmartCapture(chosen, loadMainItem, null);
+        // ---- scope of the start dialog (set by the dialog; null = selection of the view, see BuildSmartPlan)
+        private IReadOnlyList<int>? _scopeOnly;
+        private ISet<string>? _scopeExpand;
+        private CapturePlan? _scopePlan;
 
-        private void StartSmartCapture(ISet<CaptureClass> chosen, bool loadMainItem, IReadOnlyList<int>? only)
+        /// <summary>The dialog captures exactly <paramref name="only"/> (null = selection of the view or the whole view);
+        /// <paramref name="expand"/> = groups captured as a whole.</summary>
+        public void SetCaptureScope(IReadOnlyList<int>? only, ISet<string>? expand)
         {
-            if (SmartCaptureActive || _thumbCapture.IsActive) { Message("A capture is already running."); return; }
-            var jobs = ResolveJobs(chosen, out int skipped, only);
+            _scopeOnly = only;
+            _scopeExpand = expand;
+            _scopePlan = only != null ? BuildSmartPlan(only, expand) : null;
+        }
+
+        /// <summary>The plan the start dialog shows.</summary>
+        public CapturePlan? DialogPlan => _scopePlan ?? SmartPlan;
+
+        public void StartSmartCapture(ISet<CaptureClass> chosen, bool loadMainItem)
+        {
+            var only = _scopeOnly;
+            var expand = _scopeExpand;
+            SetCaptureScope(null, null);
+            StartSmartCapture(chosen, loadMainItem, only, expand, "");
+        }
+
+        private void StartSmartCapture(ISet<CaptureClass> chosen, bool loadMainItem, IReadOnlyList<int>? only, ISet<string>? expand, string pre)
+        {
+            if (SmartCaptureActive || _thumbCapture.IsActive) { Message(pre + "A capture is already running."); return; }
+            var jobs = ResolveJobs(chosen, out int skipped, only, expand);
             if (jobs.Count == 0 && only != null)
             {
-                var why = BuildSmartPlan(only).Skipped.FirstOrDefault();
-                Message(why != null ? "Cannot capture " + why.Name + ": " + why.Reason : "Nothing to capture.", warn: why != null);
+                var why = BuildSmartPlan(only, expand).Skipped.FirstOrDefault();
+                Message(pre + (why != null ? "cannot capture " + why.Name + ": " + why.Reason : "nothing to capture."), warn: why != null || pre.Length > 0);
+                EndSmartPreview(true);
                 return;
             }
             if (jobs.Count == 0) { EndSmartPreview(true); Message("Nothing to capture."); return; }
@@ -551,7 +581,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 CharacterMeasure.ClearCache();
                 _preview = new PreviewState { Selected = selected, Snap = TakeSnapshot(selected) };
             }
-            _preview.Jobs = ResolveJobs(chosen, out _);
+            _preview.Jobs = ResolveJobs(chosen, out _, _scopeOnly, _scopeExpand);
             _preview.LoadMainItem = loadMainItem;
             _preview.Job = Math.Min(_preview.Job, Math.Max(0, _preview.Jobs.Count - 1));
             _preview.Shot = 0;
@@ -698,7 +728,9 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         }
 #else
         public void StartSmartCapture(ISet<CaptureClass> chosen, bool loadMainItem) => Message("Smart capture is available in HS2 and AI only.");
-        public void StartSmartCaptureFor(IReadOnlyList<int> poses) => Message("Smart capture is available in HS2 and AI only.");
+        public void StartSmartCaptureFor(IReadOnlyList<int> poses, string? context = null) => Message("Smart capture is available in HS2 and AI only.");
+        public void SetCaptureScope(IReadOnlyList<int>? only, ISet<string>? expand) { }
+        public CapturePlan? DialogPlan => SmartPlan;
         public bool SmartPreviewActive => false;
         public bool SmartPreviewBusy => false;
         public Texture2D? SmartPreviewImage => null;

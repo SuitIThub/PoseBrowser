@@ -18,8 +18,11 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         private static readonly string[] RingIcons = { "maximize-2", "camera", "chevron-right", "redo-2", "shuffle", "undo-2", "chevron-left", "star" };
         private static readonly string[] RingLabels =
         {
-            "Restore window", "Smart capture this pose", "Next pose", "Redo", "Random pose", "Undo", "Previous pose", "Favourite"
+            "  Restore window", "  Smart capture this pose", "  Next pose", "  Redo", "  Random pose", "  Undo", "  Previous pose", "  Favourite"
         };
+
+        private RadialLayout.P[]? _ring;
+        private float _ringKeyX = float.NaN, _ringKeyY, _ringKeyW, _ringKeyH, _ringKeyS, _ringReach;
 
         internal bool Minimized => C.Options.Minimized;
 
@@ -60,29 +63,35 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 catch (System.Exception) { _logo = null; }
             }
             Event e = Event.current;
+            if (_logoPress && !Input.GetMouseButton(0)) _logoPress = _logoDragging = false; // the MouseUp went elsewhere
             Rect lr = LogoRect();
             float btn = Kit.S(36), radius = Kit.S(68);
-            var c = RadialLayout.RingCentre(lr.center.x, lr.center.y, radius, btn * 0.5f, Screen.width, Screen.height);
-            var centre = new Vector2(c.X, c.Y);
+            var centre = lr.center;
+            if (_ring == null || lr.x != _ringKeyX || lr.y != _ringKeyY || Screen.width != _ringKeyW || Screen.height != _ringKeyH || btn != _ringKeyS)
+            {
+                _ring = RadialLayout.Ring(centre.x, centre.y, lr.width, RingIcons.Length, radius, btn, Screen.width, Screen.height);
+                _ringKeyX = lr.x; _ringKeyY = lr.y; _ringKeyW = Screen.width; _ringKeyH = Screen.height; _ringKeyS = btn;
+                _ringReach = 0f;
+                foreach (var q in _ring) _ringReach = Mathf.Max(_ringReach, (new Vector2(q.X, q.Y) - centre).magnitude);
+            }
             Vector2 m = e.mousePosition;
             bool overLogo = lr.Contains(m);
             bool ringWasOpen = Time.realtimeSinceStartup < _ringOpenUntil;
-            bool overRing = ringWasOpen && (m - centre).magnitude <= radius + btn * 0.7f;
+            bool overRing = ringWasOpen && (m - centre).magnitude <= _ringReach + btn * 0.7f;
             if (!_logoDragging && (overLogo || overRing)) _ringOpenUntil = Time.realtimeSinceStartup + 0.35f;
             bool ringOpen = !_logoDragging && Time.realtimeSinceStartup < _ringOpenUntil;
 
             // ---- radial menu
             int hover = -1;
-            if (ringOpen)
+            if (ringOpen && !(e.type == EventType.MouseDown && overLogo)) // the logo always wins a click
             {
-                var pos = RadialLayout.Positions(RingIcons.Length, radius, -90f);
-                if (e.type == EventType.Repaint)
-                    Gfx.Rect(new Rect(centre.x - radius - btn * 0.7f, centre.y - radius - btn * 0.7f, (radius + btn * 0.7f) * 2, (radius + btn * 0.7f) * 2),
-                        Kit.Shadow * new Color(1, 1, 1, 0.35f), radius + btn * 0.7f);
+                var pos = _ring!;
                 for (int i = 0; i < pos.Length; i++)
                 {
-                    var br = new Rect(centre.x + pos[i].X - btn * 0.5f, centre.y + pos[i].Y - btn * 0.5f, btn, btn);
+                    var br = new Rect(pos[i].X - btn * 0.5f, pos[i].Y - btn * 0.5f, btn, btn);
                     bool h = br.Contains(m);
+                    if (e.type == EventType.Repaint)
+                        Gfx.Rect(new Rect(br.x - Kit.S(3), br.y - Kit.S(1), br.width + Kit.S(6), br.height + Kit.S(6)), Kit.Shadow * new Color(1, 1, 1, 0.4f), btn * 0.6f);
                     if (h) hover = i;
                     if (e.type == EventType.Repaint)
                     {
@@ -100,11 +109,15 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 }
                 if (hover >= 0)
                 {
-                    var lab = new Rect(centre.x - Kit.S(90), centre.y + radius + btn * 0.75f, Kit.S(180), Kit.S(22));
+                    var hp = pos[hover];
+                    float lw = Kit.S(180), lh = Kit.S(22);
+                    float ly = hp.Y + btn * 0.6f + lh <= Screen.height ? hp.Y + btn * 0.6f : hp.Y - btn * 0.6f - lh;
+                    var lab = new Rect(Mathf.Clamp(hp.X - lw * 0.5f, 0, Screen.width - lw), ly, lw, lh);
                     if (e.type == EventType.Repaint) Gfx.Rect(lab, Kit.PanelBg * new Color(1, 1, 1, 0.92f), Kit.S(6));
-                    Widgets.Label(lab, "  " + RingLabels[hover], small: true);
+                    Widgets.Label(lab, RingLabels[hover], small: true);
                 }
-                IMGUIUtils.EatInputInRect(new Rect(centre.x - radius - btn, centre.y - radius - btn, (radius + btn) * 2, (radius + btn) * 2));
+                float reach = _ringReach + btn;
+                IMGUIUtils.EatInputInRect(new Rect(centre.x - reach, centre.y - reach, reach * 2, reach * 2));
             }
 
             // ---- the logo: accent disc + mannequin
@@ -126,7 +139,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 _logoPressPos = new Vector2(lr.x, lr.y);
                 e.Use();
             }
-            else if (e.type == EventType.MouseDrag && _logoPress)
+            else if (e.type == EventType.MouseDrag && e.button == 0 && _logoPress)
             {
                 Vector2 d = m - _logoPressMouse;
                 if (_logoDragging || RadialLayout.IsDrag(d.x, d.y, Kit.S(4)))

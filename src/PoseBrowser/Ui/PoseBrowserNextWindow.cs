@@ -77,6 +77,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             else
             {
                 _hiddenSince = -1f;
+                if (C != null && C.Options.Minimized) SetMinimized(false); // opening from the toolbar shows the window
                 if (C != null && !C.Library.Scanning) C.StartScan();
             }
         }
@@ -161,15 +162,15 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 DrawSmartProgress();
                 return;
             }
-            if (Minimized)
-            {
-                DrawMinimized();
-                return;
-            }
             if (C.CaptureActive)
             {
                 // the window steps aside so the capture frame sees the scene
                 C.CaptureSession.DrawOverlay();
+                return;
+            }
+            if (Minimized)
+            {
+                DrawMinimized();
                 return;
             }
             HandleResize();

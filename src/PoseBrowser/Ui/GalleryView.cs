@@ -407,6 +407,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         /// on the selected characters, otherwise it is only selected.</summary>
         public void Step(int delta, bool apply = true)
         {
+            RefreshOrderIfStale();
             if (_displayOrder.Count == 0) return;
             int at = C.AnchorPose >= 0 ? _displayOrder.IndexOf(C.AnchorPose) : -1;
             int next = at < 0 ? (delta > 0 ? 0 : _displayOrder.Count - 1) : Mathf.Clamp(at + delta, 0, _displayOrder.Count - 1);
@@ -418,11 +419,20 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         /// <summary>A random pose of the current view (never the current one twice in a row), applied.</summary>
         public void StepRandom()
         {
+            RefreshOrderIfStale();
             if (_displayOrder.Count == 0) return;
             int i = _displayOrder[_random.Next(_displayOrder.Count)];
             if (_displayOrder.Count > 1)
                 while (i == C.AnchorPose) i = _displayOrder[_random.Next(_displayOrder.Count)];
             GoTo(i, true);
+        }
+
+        /// <summary>The order is built while drawing; while minimized (or after a library change) rebuild it first so the
+        /// indices still point at the right poses.</summary>
+        private void RefreshOrderIfStale()
+        {
+            if (_layout != null && _builtVersion == C.ViewVersion) return;
+            EnsureLayout(_builtWidth > 0 ? _builtWidth : Kit.S(800));
         }
 
         private void GoTo(int i, bool apply)

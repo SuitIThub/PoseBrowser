@@ -97,6 +97,24 @@ namespace PoseBrowser.Tests
         }
 
         [Fact]
+        public void Group_member_stays_single_when_its_group_is_not_expanded()
+        {
+            var poses = new List<CapturePoseIn> { P(0, group: "g"), P(1, group: "g"), P(2, group: "h"), P(3, group: "h") };
+            var groups = new List<CaptureGroupIn>
+            {
+                new CaptureGroupIn { Id = "g", Name = "G", Members = new[] { 0, 1 } },
+                new CaptureGroupIn { Id = "h", Name = "H", Members = new[] { 2, 3 } },
+            };
+            var plan = CapturePlanner.Plan(new[] { 0, 2 }, poses, groups, 1, _ => null, expandGroups: new HashSet<string> { "h" });
+            Assert.Equal(2, plan.Jobs.Count);
+            Assert.False(plan.Jobs[0].IsGroup);
+            Assert.Equal(0, plan.Jobs[0].PoseIndex);
+            Assert.Equal(1, plan.Jobs[0].ImageCount);
+            Assert.True(plan.Jobs[1].IsGroup);
+            Assert.Equal("h", plan.Jobs[1].GroupId);
+        }
+
+        [Fact]
         public void Images_counts_by_chosen_classes()
         {
             var poses = new List<CapturePoseIn> { P(0, png: false), P(1), P(2, gen: 1), P(3, group: "g"), P(4, group: "g") };
