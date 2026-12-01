@@ -14,6 +14,11 @@ namespace HS2SandboxPlugin.PoseBrowserNext
         public static ConfigEntry<float>? SuggestionsMinScore;
         public static ConfigEntry<bool>? TranslateNames;
         public static ConfigEntry<bool>? ShowTranslatedNames;
+        public static ConfigEntry<float>? SmartCaptureSideAngle;
+        public static ConfigEntry<float>? SmartCapturePitch;
+        public static ConfigEntry<float>? SmartCaptureMargin;
+        public static ConfigEntry<bool>? SmartCaptureLoadMainItem;
+        public static ConfigEntry<int>? SmartCaptureGeneration;
 
         public static void Register(ConfigFile cfg)
         {
@@ -30,6 +35,18 @@ namespace HS2SandboxPlugin.PoseBrowserNext
                 "Japanese/Chinese pose and folder names are translated through XUnity AutoTranslator (online, like its game texts) and cached.");
             ShowTranslatedNames = cfg.Bind("Pose Browser Next / Translation", "Show translated names", true,
                 "Show the English translation instead of the original name (the original stays in the tooltip and inspector).");
+            const string sc = "Pose Browser Next / Smart capture";
+            SmartCaptureSideAngle = cfg.Bind(sc, "Side angle", 30f,
+                new ConfigDescription("Degrees the automatic camera turns away from straight-on to the face.", new AcceptableValueRange<float>(0f, 90f)));
+            SmartCapturePitch = cfg.Bind(sc, "Look from above", 15f,
+                new ConfigDescription("Degrees the automatic camera looks down at the character.", new AcceptableValueRange<float>(0f, 45f)));
+            SmartCaptureMargin = cfg.Bind(sc, "Margin", 0.05f,
+                new ConfigDescription("Free border around the character, as a share of the image.", new AcceptableValueRange<float>(0f, 0.2f)));
+            SmartCaptureLoadMainItem = cfg.Bind(sc, "Load main item", true,
+                "Single poses: load the pose's main item (e.g. a chair) for its thumbnail, then remove it again.");
+            SmartCaptureGeneration = cfg.Bind(sc, "Mark generation (internal)", 1,
+                "Thumbnails carry the generation they were captured in; only the current one counts as 'already auto-captured'. " +
+                "'Reset auto-capture marks' in the settings raises it.");
             SkeletonDump = cfg.Bind(Section, "Debug: skeleton dump", false,
                 "Developer tool: Ctrl+Shift+P dumps the selected character's skeleton for tag suggestions. Off for normal use.");
         }

@@ -284,6 +284,51 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             OpenCustom("Settings", 440, 640, DrawSettings);
         }
 
+#if HS2 || AI
+        private float DrawSmartCaptureSettings(float w, float y, float rowH)
+        {
+            Widgets.Section(new Rect(0, y, w, Kit.S(18)), "SMART CAPTURE");
+            y += Kit.S(22);
+            float lw = Kit.S(170);
+            if (PoseBrowserNextConfig.SmartCaptureSideAngle is { } sa)
+            {
+                Widgets.Label(new Rect(0, y, lw, rowH), "Side angle: " + Mathf.RoundToInt(sa.Value) + "°", small: true);
+                float nv = Mathf.Round(Widgets.Slider(new Rect(lw + Kit.S(4), y, w - lw - Kit.S(4), rowH), sa.Value, 0f, 90f) / 5f) * 5f;
+                if (Mathf.Abs(nv - sa.Value) > 0.01f) sa.Value = nv;
+                y += rowH + Kit.S(4);
+            }
+            if (PoseBrowserNextConfig.SmartCapturePitch is { } pa)
+            {
+                Widgets.Label(new Rect(0, y, lw, rowH), "Look from above: " + Mathf.RoundToInt(pa.Value) + "°", small: true);
+                float nv = Mathf.Round(Widgets.Slider(new Rect(lw + Kit.S(4), y, w - lw - Kit.S(4), rowH), pa.Value, 0f, 45f) / 5f) * 5f;
+                if (Mathf.Abs(nv - pa.Value) > 0.01f) pa.Value = nv;
+                y += rowH + Kit.S(4);
+            }
+            if (PoseBrowserNextConfig.SmartCaptureMargin is { } ma)
+            {
+                Widgets.Label(new Rect(0, y, lw, rowH), "Margin: " + Mathf.RoundToInt(ma.Value * 100) + " %", small: true);
+                float nv = Mathf.Round(Widgets.Slider(new Rect(lw + Kit.S(4), y, w - lw - Kit.S(4), rowH), ma.Value, 0f, 0.2f) * 100f) / 100f;
+                if (Mathf.Abs(nv - ma.Value) > 0.001f) ma.Value = nv;
+                y += rowH + Kit.S(4);
+            }
+            if (PoseBrowserNextConfig.SmartCaptureLoadMainItem is { } li)
+            {
+                bool v = Widgets.Toggle(new Rect(0, y, w, Kit.S(20)), "Load the pose's main item (single poses)", li.Value);
+                if (v != li.Value) li.Value = v;
+                y += Kit.S(24);
+            }
+            if (PoseBrowserNextConfig.SmartCaptureGeneration is { } gen &&
+                Widgets.Button(new Rect(0, y, Kit.S(220), rowH), "Reset auto-capture marks", "refresh-cw", ButtonKind.Ghost,
+                    tooltip: "Every pose counts as not auto-captured again (no file is changed)"))
+                Confirm("Reset auto-capture marks", "Treat all automatically captured thumbnails as not captured?", "Reset", () =>
+                {
+                    gen.Value = gen.Value + 1;
+                    ShowSettings();
+                });
+            return y + rowH + Kit.S(8);
+        }
+#endif
+
         private float DrawSettings(Rect body)
         {
             float rowH = Kit.T.RowH;
@@ -404,6 +449,9 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                     if (v != sn.Value) sn.Value = v;
                     y += Kit.S(28);
                 }
+#if HS2 || AI
+                y = DrawSmartCaptureSettings(w, y, rowH);
+#endif
 
                 Widgets.Section(new Rect(0, y, w, Kit.S(18)), "HOTKEYS");
                 y += Kit.S(22);
