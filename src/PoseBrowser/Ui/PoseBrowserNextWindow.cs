@@ -128,6 +128,12 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             ApplyStyle();
             if (_inspector.FloatingStashOpen) _inspector.DrawFloatingStash();
             if (!isVisible) return;
+            if (C.SmartCaptureActive)
+            {
+                // the window steps aside so the scene is visible; only the progress panel is drawn
+                DrawSmartProgress();
+                return;
+            }
             if (C.CaptureActive)
             {
                 // the window steps aside so the capture frame sees the scene
@@ -138,6 +144,38 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             windowRect = GUI.Window(windowID, windowRect, DrawContents, GUIContent.none, GUIStyle.none);
             IMGUIUtils.EatInputInRect(windowRect);
             Dialogs.DrawScreenLevel();
+        }
+
+        private void DrawSmartProgress()
+        {
+            float w = Kit.S(420), thumbH = Kit.S(96), rowH = Kit.T.RowH, pad = Kit.S(10);
+            float h = pad + Kit.S(20) + Kit.S(6) + thumbH + Kit.S(8) + rowH + pad;
+            var r = new Rect((Screen.width - w) / 2f, Screen.height - h - Kit.S(24), w, h);
+            Gfx.Rect(r, Kit.PanelBg, Kit.S(8));
+            Gfx.Outline(r, Kit.Border, Kit.S(8), 1f);
+            float y = r.y + pad;
+            Widgets.Label(new Rect(r.x + pad, y, w - 2 * pad, Kit.S(20)), C.SmartCapturePaused ? "Paused · " + C.SmartProgressText : C.SmartProgressText);
+            y += Kit.S(26);
+            var img = C.SmartLastImage;
+            if (img != null && img.height > 0)
+            {
+                float iw = thumbH * img.width / img.height;
+                Gfx.Texture(new Rect(r.x + (w - iw) / 2f, y, iw, thumbH), img, Kit.S(4), Color.white);
+            }
+            y += thumbH + Kit.S(8);
+            float bw = Kit.S(110);
+            Rect cancel = new Rect(r.xMax - pad - bw, y, bw, rowH);
+            Rect pause = new Rect(cancel.x - bw - Kit.S(6), y, bw, rowH);
+            if (Widgets.Button(pause, C.SmartCapturePaused ? "Resume" : "Pause", C.SmartCapturePaused ? "play" : "square"))
+                C.PauseSmartCapture(!C.SmartCapturePaused);
+            Event e = Event.current;
+            bool esc = e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape;
+            if (Widgets.Button(cancel, "Cancel", "x", ButtonKind.Ghost) || esc)
+            {
+                if (esc) e.Use();
+                C.CancelSmartCapture();
+            }
+            IMGUIUtils.EatInputInRect(r);
         }
 
         private void ApplyStyle()

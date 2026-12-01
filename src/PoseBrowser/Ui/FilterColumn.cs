@@ -174,6 +174,14 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                     _w.ReviewMode = !_w.ReviewMode;
                 y += Kit.T.RowH + Kit.S(8);
             }
+            if (C.SmartCaptureAvailable)
+            {
+                bool any = C.SmartImageCount > 0;
+                if (Widgets.Button(new Rect(0, y, w, Kit.T.RowH), C.SmartButtonLabel, "camera", ButtonKind.Normal, enabled: any && !C.SmartCaptureActive,
+                        tooltip: C.SmartTooltip))
+                    _w.Dialogs.ShowSmartCaptureStart();
+                y += Kit.T.RowH + Kit.S(8);
+            }
             {
                 int n = C.Result.UntaggedCountIfToggled;
                 float cw = Widgets.ChipWidth("Untagged", n);

@@ -66,11 +66,19 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 _smartPlanGen = SmartGeneration;
                 _smartPlanEntries = Entries.Count;
                 SmartPlan = BuildSmartPlan();
+                SmartTooltip = BuildSmartTooltip();
+                int n = SmartImageCount = SmartPlan.Images();
+                SmartButtonLabel = n > 0 ? "Capture (" + n.ToString("N0") + ")" : "Capture";
             }
 #endif
         }
 
-        public string SmartSkipTooltip()
+        /// <summary>Button texts, rebuilt only with the plan (no per-frame strings).</summary>
+        public string SmartTooltip { get; private set; } = "";
+        public string SmartButtonLabel { get; private set; } = "Capture";
+        public int SmartImageCount { get; private set; }
+
+        private string BuildSmartTooltip()
         {
             var plan = SmartPlan;
             if (plan == null || plan.Skipped.Count == 0) return "Capture thumbnails for everything in view automatically";
