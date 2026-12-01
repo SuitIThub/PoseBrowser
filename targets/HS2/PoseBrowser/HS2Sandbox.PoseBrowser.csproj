@@ -24,6 +24,10 @@
 
   <ItemGroup>
     <Content Include="$(AssetsRoot)pose-icon.png" CopyToOutputDirectory="Always" Link="pose-icon.png" />
+    <EmbeddedResource Include="$(AssetsRoot)pose-logo.png">
+      <LogicalName>$(AssemblyName).pose-logo.png</LogicalName>
+      <Link>pose-logo.png</Link>
+    </EmbeddedResource>
     <EmbeddedResource Include="$(AssetsRoot)pose-icon.png">
       <LogicalName>$(AssemblyName).pose-icon.png</LogicalName>
       <Link>pose-icon.png</Link>
