@@ -40,7 +40,9 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             _suggestRunner = new SuggestionRunner(_suggestStore, TagDictionary.Load());
             _translations = new TranslationCache(Path.Combine(ConfigDir, "pose_name_translations.tsv"));
             _translations.Load();
-            Library.FeatureExtractor = PoseFeatureExtractor.Extract;
+#if HS2 || AI
+            Library.FeatureExtractor = PoseFeatureExtractor.Extract; // reference skeleton is HS2/AI only (KKS: no posture)
+#endif
             StudioAutoTranslation.TranslationsUpdated += () => _xuaUpdated = true;
         }
 
