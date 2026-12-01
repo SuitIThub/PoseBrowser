@@ -17,6 +17,10 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         internal ThumbnailCache Thumbs = new ThumbnailCache();
         private FilterColumn _filter = null!;
         private GalleryView _gallery = null!;
+        private SuggestionReviewView _review = null!;
+
+        /// <summary>The centre column shows the tag-suggestion review instead of the gallery.</summary>
+        internal bool ReviewMode;
         private Inspector _inspector = null!;
         internal Dialogs Dialogs = null!;
 
@@ -45,6 +49,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             C = new PoseBrowserController(this) { _thumbs = Thumbs };
             _filter = new FilterColumn(this);
             _gallery = new GalleryView(this);
+            _review = new SuggestionReviewView(this);
             _inspector = new Inspector(this);
             Dialogs = new Dialogs(this);
             var o = C.Options;
@@ -351,7 +356,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 _inspector.Draw(right.R());
                 Splitter(sp.R(), 2, rightW);
             }
-            _gallery.Draw(rest.R());
+            if (ReviewMode) _review.Draw(rest.R());
+            else _gallery.Draw(rest.R());
         }
 
         private void Splitter(Rect r, int which, float currentW)

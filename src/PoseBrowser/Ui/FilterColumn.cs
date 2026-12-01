@@ -165,6 +165,15 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         {
             RebuildTagLists();
             float chipH = Kit.S(22);
+            if (C.SuggestionsEnabled)
+            {
+                int sn = C.Suggestions?.All.Count ?? 0;
+                string label = sn > 0 ? "Suggestions (" + sn.ToString("N0") + ")" : C.SuggestionsBusy ? "Suggestions…" : "Suggestions";
+                if (Widgets.Button(new Rect(0, y, w, Kit.T.RowH), label, "sparkles", _w.ReviewMode ? ButtonKind.Primary : ButtonKind.Normal,
+                        tooltip: "Review suggested tags, one tag at a time (for the poses in the current view)"))
+                    _w.ReviewMode = !_w.ReviewMode;
+                y += Kit.T.RowH + Kit.S(8);
+            }
             {
                 int n = C.Result.UntaggedCountIfToggled;
                 float cw = Widgets.ChipWidth("Untagged", n);
