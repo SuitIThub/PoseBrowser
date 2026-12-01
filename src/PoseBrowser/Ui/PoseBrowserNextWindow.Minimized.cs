@@ -78,59 +78,9 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             bool overLogo = lr.Contains(m);
             bool ringWasOpen = Time.realtimeSinceStartup < _ringOpenUntil;
             bool overRing = ringWasOpen && (m - centre).magnitude <= _ringReach + btn * 0.7f;
-            if (!_logoDragging && (overLogo || overRing)) _ringOpenUntil = Time.realtimeSinceStartup + 0.35f;
-            bool ringOpen = !_logoDragging && Time.realtimeSinceStartup < _ringOpenUntil;
+            if (!_logoPress && (overLogo || overRing)) _ringOpenUntil = Time.realtimeSinceStartup + 0.35f;
 
-            // ---- radial menu
-            int hover = -1;
-            if (ringOpen && !(e.type == EventType.MouseDown && overLogo)) // the logo always wins a click
-            {
-                var pos = _ring!;
-                for (int i = 0; i < pos.Length; i++)
-                {
-                    var br = new Rect(pos[i].X - btn * 0.5f, pos[i].Y - btn * 0.5f, btn, btn);
-                    bool h = br.Contains(m);
-                    if (e.type == EventType.Repaint)
-                        Gfx.Rect(new Rect(br.x - Kit.S(3), br.y - Kit.S(1), br.width + Kit.S(6), br.height + Kit.S(6)), Kit.Shadow * new Color(1, 1, 1, 0.4f), btn * 0.6f);
-                    if (h) hover = i;
-                    if (e.type == EventType.Repaint)
-                    {
-                        Gfx.Rect(br, h ? Kit.Accent : Kit.PanelBg * new Color(1, 1, 1, 0.95f), btn * 0.5f);
-                        Gfx.Outline(br, Kit.Border, btn * 0.5f, 1f);
-                        float s = btn * 0.5f;
-                        Icons.Draw(new Rect(br.center.x - s * 0.5f, br.center.y - s * 0.5f, s, s), RingIcons[i], h ? Kit.AccentText : Kit.Text);
-                    }
-                    if (h && e.type == EventType.MouseDown && e.button == 0)
-                    {
-                        e.Use();
-                        RadialAction(i);
-                        return;
-                    }
-                }
-                if (hover >= 0)
-                {
-                    var hp = pos[hover];
-                    float lw = Kit.S(180), lh = Kit.S(22);
-                    float ly = hp.Y + btn * 0.6f + lh <= Screen.height ? hp.Y + btn * 0.6f : hp.Y - btn * 0.6f - lh;
-                    var lab = new Rect(Mathf.Clamp(hp.X - lw * 0.5f, 0, Screen.width - lw), ly, lw, lh);
-                    if (e.type == EventType.Repaint) Gfx.Rect(lab, Kit.PanelBg * new Color(1, 1, 1, 0.92f), Kit.S(6));
-                    Widgets.Label(lab, RingLabels[hover], small: true);
-                }
-                float reach = _ringReach + btn;
-                IMGUIUtils.EatInputInRect(new Rect(centre.x - reach, centre.y - reach, reach * 2, reach * 2));
-            }
-
-            // ---- the logo: accent disc + mannequin
-            if (e.type == EventType.Repaint)
-            {
-                Gfx.Rect(new Rect(lr.x + Kit.S(1), lr.y + Kit.S(3), lr.width, lr.height), Kit.Shadow * new Color(1, 1, 1, 0.5f), lr.width * 0.5f);
-                Gfx.Rect(lr, Kit.Accent * new Color(1, 1, 1, overLogo ? 0.95f : 0.85f), lr.width * 0.5f);
-                Rect gr = new Rect(lr.x + lr.width * 0.16f, lr.y + lr.height * 0.14f, lr.width * 0.68f, lr.height * 0.72f);
-                if (_logo != null) Gfx.Texture(gr, _logo, 0f, new Color(1, 1, 1, 0.92f));
-                else Icons.Draw(gr, "user", Kit.AccentText);
-            }
-
-            // click restores, drag moves
+            // the logo's own input first (the ring must never swallow its drag / mouse-up)
             if (e.type == EventType.MouseDown && e.button == 0 && overLogo)
             {
                 _logoPress = true;
@@ -159,6 +109,57 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 if (wasDrag) C.SaveOptions();
                 else SetMinimized(false);
             }
+            if (!Minimized) return; // restored by the click above
+            bool ringOpen = !_logoPress && Time.realtimeSinceStartup < _ringOpenUntil;
+
+            // ---- radial menu
+            int hover = -1;
+            if (ringOpen)
+            {
+                var pos = _ring!;
+                for (int i = 0; i < pos.Length; i++)
+                {
+                    var br = new Rect(pos[i].X - btn * 0.5f, pos[i].Y - btn * 0.5f, btn, btn);
+                    bool h = br.Contains(m);
+                    if (e.type == EventType.Repaint)
+                        Gfx.Rect(new Rect(br.x - Kit.S(3), br.y - Kit.S(1), br.width + Kit.S(6), br.height + Kit.S(6)), Kit.Shadow * new Color(1, 1, 1, 0.4f), btn * 0.6f);
+                    if (h) hover = i;
+                    if (e.type == EventType.Repaint)
+                    {
+                        Gfx.Rect(br, h ? Kit.Accent : Kit.PanelBg * new Color(1, 1, 1, 0.95f), btn * 0.5f);
+                        Gfx.Outline(br, Kit.Border, btn * 0.5f, 1f);
+                        float s = btn * 0.5f;
+                        Icons.Draw(new Rect(br.center.x - s * 0.5f, br.center.y - s * 0.5f, s, s), RingIcons[i], h ? Kit.AccentText : Kit.Text);
+                    }
+                    if (h && e.type == EventType.MouseDown && e.button == 0)
+                    {
+                        e.Use();
+                        RadialAction(i);
+                        return;
+                    }
+                    IMGUIUtils.EatInputInRect(br); // only the buttons themselves block Studio input
+                }
+                if (hover >= 0)
+                {
+                    var hp = pos[hover];
+                    float lw = Kit.S(180), lh = Kit.S(22);
+                    float ly = hp.Y + btn * 0.6f + lh <= Screen.height ? hp.Y + btn * 0.6f : hp.Y - btn * 0.6f - lh;
+                    var lab = new Rect(Mathf.Clamp(hp.X - lw * 0.5f, 0, Screen.width - lw), ly, lw, lh);
+                    if (e.type == EventType.Repaint) Gfx.Rect(lab, Kit.PanelBg * new Color(1, 1, 1, 0.92f), Kit.S(6));
+                    Widgets.Label(lab, RingLabels[hover], small: true);
+                }
+            }
+
+            // ---- the logo: accent disc + mannequin
+            if (e.type == EventType.Repaint)
+            {
+                Gfx.Rect(new Rect(lr.x + Kit.S(1), lr.y + Kit.S(3), lr.width, lr.height), Kit.Shadow * new Color(1, 1, 1, 0.5f), lr.width * 0.5f);
+                Gfx.Rect(lr, Kit.Accent * new Color(1, 1, 1, overLogo ? 0.95f : 0.85f), lr.width * 0.5f);
+                Rect gr = new Rect(lr.x + lr.width * 0.16f, lr.y + lr.height * 0.14f, lr.width * 0.68f, lr.height * 0.72f);
+                if (_logo != null) Gfx.Texture(gr, _logo, 0f, new Color(1, 1, 1, 0.92f));
+                else Icons.Draw(gr, "user", Kit.AccentText);
+            }
+
             IMGUIUtils.EatInputInRect(lr);
             Tooltip.DrawActive(new Rect(0, 0, Screen.width, Screen.height));
         }
