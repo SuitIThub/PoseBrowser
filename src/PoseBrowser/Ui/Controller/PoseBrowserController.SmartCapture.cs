@@ -438,7 +438,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             {
                 Directory.CreateDirectory(GroupThumbDir);
                 File.WriteAllBytes(GroupThumbPath(groupId), png);
-                _thumbs?.InvalidateGroup(groupId);
+                GroupImageChanged(groupId);
                 _groupImageGen.Remove(groupId);
                 summary.Captured++;
                 ShowLast(png);

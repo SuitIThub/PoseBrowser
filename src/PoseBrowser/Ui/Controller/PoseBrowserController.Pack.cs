@@ -142,7 +142,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 if (target == null) continue;
                 Directory.CreateDirectory(GroupThumbDir);
                 File.WriteAllBytes(GroupThumbPath(target.Id), png);
-                _thumbs?.InvalidateGroup(target.Id);
+                GroupImageChanged(target.Id);
             }
         }
     }

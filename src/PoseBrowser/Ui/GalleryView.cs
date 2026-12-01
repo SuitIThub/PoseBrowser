@@ -47,6 +47,9 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         public void Draw(Rect r)
         {
+            var changedGroups = C.TakeGroupImageChanges();
+            if (changedGroups != null)
+                foreach (var gid in changedGroups) ForgetGroupImage(gid);
             float barH = Kit.T.RowH;
             Rect bar = new Rect(r.x, r.y, r.width, barH);
             Rect view = new Rect(r.x, r.y + barH + Kit.S(6), r.width, r.height - barH - Kit.S(6));

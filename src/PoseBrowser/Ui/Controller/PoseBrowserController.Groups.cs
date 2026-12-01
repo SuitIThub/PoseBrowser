@@ -35,7 +35,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             foreach (var m in GroupMemberItems(groupId)) m.GroupId = null;
             _groupDb.DissolveGroup(groupId);
             SelectedGroups.Remove(groupId);
-            _thumbs?.InvalidateGroup(groupId);
+            GroupImageChanged(groupId);
             RefreshMetadata();
         }
 

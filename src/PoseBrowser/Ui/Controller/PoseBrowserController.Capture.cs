@@ -21,6 +21,25 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         public PoseThumbnailCapture CaptureSession => _thumbCapture;
 
         public static string GroupThumbDir => Path.Combine(ConfigDir, "pose_group_thumbs");
+
+        private readonly List<string> _groupImageChanges = new List<string>();
+
+        /// <summary>A group card image was written or removed: drop the cached thumbnail and tell the gallery (it caches
+        /// the card's aspect ratio).</summary>
+        private void GroupImageChanged(string groupId)
+        {
+            _thumbs?.InvalidateGroup(groupId);
+            _groupImageChanges.Add(groupId);
+        }
+
+        /// <summary>Gallery: group ids whose card image changed since the last call (the list is cleared).</summary>
+        public List<string>? TakeGroupImageChanges()
+        {
+            if (_groupImageChanges.Count == 0) return null;
+            var l = new List<string>(_groupImageChanges);
+            _groupImageChanges.Clear();
+            return l;
+        }
         public static string GroupThumbPath(string groupId) => Path.Combine(GroupThumbDir, groupId + ".png");
 
         public void SaveNewPose(string name, string folderFull)
@@ -142,7 +161,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                     {
                         Directory.CreateDirectory(GroupThumbDir);
                         File.WriteAllBytes(GroupThumbPath(group.Id), png);
-                        _thumbs?.InvalidateGroup(group.Id);
+                        GroupImageChanged(group.Id);
                         ViewVersion++;
                     }
                     catch (Exception ex)
