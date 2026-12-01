@@ -911,11 +911,15 @@ namespace HS2SandboxPlugin
             try
             {
                 var ca = oci.guideObject.changeAmount;
+                // changeAmount.rot is LOCAL to the character's workspace parent (e.g. a rotated folder). Convert the
+                // world rotation first — writing it directly rotated characters inside rotated folders wrongly.
+                Transform? parent = oci.guideObject.transformTarget != null ? oci.guideObject.transformTarget.parent : null;
+                Quaternion local = parent != null ? Quaternion.Inverse(parent.rotation) * worldRotation : worldRotation;
                 Quaternion current = Quaternion.Euler(ca.rot);
-                if (Quaternion.Angle(current, worldRotation) < 0.01f)
+                if (Quaternion.Angle(current, local) < 0.01f)
                     return true;
 
-                ca.rot = worldRotation.eulerAngles;
+                ca.rot = local.eulerAngles;
                 try
                 {
                     ca.OnChange();
