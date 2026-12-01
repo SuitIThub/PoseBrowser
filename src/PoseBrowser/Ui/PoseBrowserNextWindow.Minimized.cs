@@ -63,7 +63,6 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 catch (System.Exception) { _logo = null; }
             }
             Event e = Event.current;
-            if (_logoPress && !Input.GetMouseButton(0)) _logoPress = _logoDragging = false; // the MouseUp went elsewhere
             Rect lr = LogoRect();
             float btn = Kit.S(36), radius = Kit.S(68);
             var centre = lr.center;
@@ -79,6 +78,11 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             bool ringWasOpen = Time.realtimeSinceStartup < _ringOpenUntil;
             bool overRing = ringWasOpen && (m - centre).magnitude <= _ringReach + btn * 0.7f;
             if (!_logoPress && (overLogo || overRing)) _ringOpenUntil = Time.realtimeSinceStartup + 0.35f;
+
+            // a press whose MouseUp went to another window must not stay stuck: the next click elsewhere clears it.
+            // (Input.GetMouseButton can't be used here: EatInputInRect calls Input.ResetInputAxes, which reports the
+            // button as released for the rest of the frame.)
+            if (e.type == EventType.MouseDown && !overLogo) _logoPress = _logoDragging = false;
 
             // the logo's own input first (the ring must never swallow its drag / mouse-up)
             if (e.type == EventType.MouseDown && e.button == 0 && overLogo)
