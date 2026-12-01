@@ -22,4 +22,7 @@
       <LogicalName>PoseBrowserNext.Suggest.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
+  <ItemGroup>
+    <None Include="Data\*.tsv" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
