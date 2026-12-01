@@ -86,6 +86,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             _poseHistory.TrimAllTimelines(HistoryMaxEntries);
             _poseStash.LoadFromDisk();
             _characterConfig.ReloadFromDisk();
+            InitSuggestions();
             try
             {
                 // Studio reuses dicKeys after a scene load: forget session keys (names are remembered)
@@ -137,6 +138,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 RefreshCharacters(now);
             }
             if (_saveFiltersAt > 0 && now >= _saveFiltersAt) SaveFiltersNow();
+            SuggestTick(now);
             if (_saveHistoryAt > 0 && now >= _saveHistoryAt)
             {
                 _saveHistoryAt = -1f;
@@ -151,6 +153,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             _saveHistoryAt = -1f;
             _tagDb.ForceSave();
             SaveOptions();
+            FlushSuggestionSaves();
         }
 
         private void HistoryChanged() => _saveHistoryAt = Time.realtimeSinceStartup + 3f;
@@ -187,6 +190,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             AnchorPose = anchorPath != null && _indexByPath.TryGetValue(anchorPath, out int a) ? a : -1;
             SelectedGroups.RemoveWhere(g => _groupDb.TryGetGroup(g) == null);
             RebuildFacets();
+            ScheduleSuggestions();
         }
 
         /// <summary>Tags / groups / favourites changed: refresh item metadata and the facet index.</summary>
@@ -196,6 +200,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             _groupDb.ApplyMembershipToItems(Items);
             SelectedGroups.RemoveWhere(g => _groupDb.TryGetGroup(g) == null);
             RebuildFacets();
+            ScheduleSuggestions();
         }
 
         public void RebuildFacets()
@@ -212,7 +217,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 {
                     Index = i,
                     RelPath = e.RelPath,
-                    NameLower = (it.DisplayName ?? "").ToLowerInvariant(),
+                    NameLower = SearchName(it),
                     Tags = tags.Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
                     HasThumb = e.IsPng && e.ThumbWidth > 0,
                     GroupId = it.GroupId,

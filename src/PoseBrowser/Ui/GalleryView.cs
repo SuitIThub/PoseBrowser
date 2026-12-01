@@ -267,7 +267,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 var tex = item.IsPng ? _w.Thumbs.Get(item.FilePath) : null;
                 if (tex != null) Gfx.Texture(img, tex, t.RadiusCard, new Color(1, 1, 1, a));
                 else Placeholder(img, item.IsPng && !_w.Thumbs.Failed(item.FilePath));
-                Caption(r, item.DisplayName, a);
+                Caption(r, C.DisplayNameOf(item), a);
                 float b = Kit.S(18);
                 if (C.Result.IsUniversal(i))
                 {
@@ -280,7 +280,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 if (hover || selected) CheckBox(r, selected);
             }
             if (hover)
-                Tooltip.Set(r, item.DisplayName + (item.Tags.Count > 0 ? "\n" + string.Join(" · ", item.Tags.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray()) : "") + (dimmed ? "\n(does not match the filter)" : ""));
+                Tooltip.Set(r, C.DisplayNameOf(item) + (C.OriginalNameIfTranslated(item) is string orig ? "\n" + orig : "") + (item.Tags.Count > 0 ? "\n" + string.Join(" · ", item.Tags.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray()) : "") + (dimmed ? "\n(does not match the filter)" : ""));
             HandlePoseInput(r, i);
         }
 

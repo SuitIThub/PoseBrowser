@@ -20,6 +20,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         public bool Rename(PoseGridItem item, string newName, bool renameFile)
         {
             string oldPath = item.FilePath;
+            string oldRelPath = item.RelativePath(PoseRoot);
             if (!_dataService.RenamePoseDisplayNameAndOptionalFile(item, newName, renameFile, _tagDb, _groupDb, _itemDb))
             {
                 Message("Rename failed.", warn: true);
@@ -28,6 +29,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             if (!string.Equals(oldPath, item.FilePath, StringComparison.OrdinalIgnoreCase))
             {
                 _thumbs?.InvalidatePath(oldPath);
+                RemapSuggestPose(oldRelPath, item.RelativePath(PoseRoot));
                 Library.NotifyMoved(oldPath, item.FilePath);
             }
             else
@@ -85,6 +87,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 if (!_dataService.MovePoseFileToFolder(it, destFull, _tagDb)) continue;
                 _groupDb.OnItemPathChanged(oldRel, it);
                 _itemDb.OnItemPathChanged(oldRel, it);
+                RemapSuggestPose(oldRel, it.RelativePath(PoseRoot));
                 _thumbs?.InvalidatePath(oldPath);
                 removed.Add(oldPath);
                 added.Add(it.FilePath);
@@ -190,8 +193,10 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         public bool RenameFolder(string folderFull, string newName, out string? newFull)
         {
+            string oldFolderRel = FolderRelOf(folderFull);
             if (_dataService.RenameFolder(Path.GetFullPath(folderFull), newName, _tagDb, out newFull, _groupDb))
             {
+                if (newFull != null) RemapSuggestFolder(oldFolderRel, FolderRelOf(newFull));
                 Library.NotifyFolderChanged();
                 RefreshMetadata();
                 return true;

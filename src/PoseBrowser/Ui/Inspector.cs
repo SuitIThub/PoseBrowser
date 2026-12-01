@@ -152,7 +152,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             y = Preview(w, y, item.IsPng ? _w.Thumbs.Get(item.FilePath) : null, entry != null && entry.IsPng && entry.ThumbWidth > 0 ? entry.Aspect : 1f, false);
 
             // name + favourite + rename
-            Gfx.Text(new Rect(0, y, w - Kit.S(52), Kit.S(22)), Kit.Fit(item.DisplayName, Kit.Title, w - Kit.S(52)), Kit.Title, Kit.Text);
+            Gfx.Text(new Rect(0, y, w - Kit.S(52), Kit.S(22)), Kit.Fit(C.DisplayNameOf(item), Kit.Title, w - Kit.S(52)), Kit.Title, Kit.Text);
             if (Widgets.IconButton(new Rect(w - Kit.S(48), y, Kit.S(22), Kit.S(22)), "star", item.IsFavorite ? "Remove from favourites" : "Add to favourites", item.IsFavorite))
                 C.ToggleFavorite(new[] { item });
             if (Widgets.IconButton(new Rect(w - Kit.S(24), y, Kit.S(22), Kit.S(22)), "pencil", "Rename"))
@@ -256,7 +256,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             if (Widgets.IconButton(new Rect(w - Kit.S(24), y, Kit.S(22), Kit.S(22)), "pencil", "Rename group"))
                 _w.Dialogs.Prompt("Rename group", g.Name, "Name", n => C.RenameGroup(g.Id, n));
             y += Kit.S(24);
-            Widgets.Label(new Rect(0, y, w, Kit.S(16)), members.Count + " poses · " + string.Join(", ", members.Select(m => m.DisplayName).Take(4).ToArray()), dim: true, small: true);
+            Widgets.Label(new Rect(0, y, w, Kit.S(16)), members.Count + " poses · " + string.Join(", ", members.Select(m => C.DisplayNameOf(m)).Take(4).ToArray()), dim: true, small: true);
             y += Kit.S(22);
             y = Characters(w, y);
             if (Widgets.Button(new Rect(0, y, w, rowH + Kit.S(4)), "Apply group to characters", "users", ButtonKind.Primary, C.SelectedChars.Count > 0))

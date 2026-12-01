@@ -149,7 +149,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Suggest
         /// <summary>Tag candidates from words: dictionary words map to their standard tag; unknown words in ≥ 8 poses become
         /// new-tag candidates (CJK words only through <paramref name="translate"/>, flagged as translated).</summary>
         public static List<WordCandidate> Candidates(IReadOnlyList<(string rel, string name)> poses, TagDictionary dict,
-            Func<string, string?> translate, ISet<string> existingTags)
+            Func<string, string?> translate, ISet<string> existingTags, ICollection<string>? untranslated = null)
         {
             var packs = PackNames(poses, dict);
             var buckets = new Dictionary<string, (WordCandidate c, List<int> idx)>(StringComparer.Ordinal);
@@ -187,7 +187,11 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Suggest
                     if (HasCjk(c.Word))
                     {
                         string? tr = translate(c.Word);
-                        if (string.IsNullOrWhiteSpace(tr) || HasCjk(tr)) continue;
+                        if (string.IsNullOrWhiteSpace(tr) || HasCjk(tr))
+                        {
+                            untranslated?.Add(c.Word);
+                            continue;
+                        }
                         c.Translated = true;
                         if (dict.TryTag(tr!.Trim(), out var known))
                         {

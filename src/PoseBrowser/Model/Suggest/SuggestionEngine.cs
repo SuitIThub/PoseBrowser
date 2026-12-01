@@ -65,6 +65,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Suggest
         public int Generation;
         public List<Suggestion> All = new List<Suggestion>();
         public IReadOnlyList<TagBucket> ByTag = new List<TagBucket>();
+        /// <summary>Frequent CJK words that had no cached translation (the main thread queues them for XUA).</summary>
+        public List<string> UntranslatedWords = new List<string>();
     }
 
     /// <summary>Merges all sources into suggestions (spec §4.4/4.5). Pure and engine-free; runs on a worker thread.</summary>
@@ -132,7 +134,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Suggest
 
             // stage 2: words
             var names = poses.Select(p => (p.Rel, p.Name)).ToList();
-            foreach (var c in Words.Candidates(names, dict, input.Translate, existing))
+            var untranslated = new List<string>();
+            foreach (var c in Words.Candidates(names, dict, input.Translate, existing, untranslated))
             {
                 float s = c.FromDictionary ? DictionaryWordScore : UnknownWordScore;
                 if (c.Translated) s *= TranslatedFactor;
@@ -232,7 +235,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Suggest
                 })
                 .OrderByDescending(b => b.Items.Count).ThenBy(b => b.Tag, StringComparer.OrdinalIgnoreCase)
                 .ToList();
-            return new SuggestionSet { Generation = input.Generation, All = result, ByTag = buckets };
+            return new SuggestionSet { Generation = input.Generation, All = result, ByTag = buckets, UntranslatedWords = untranslated };
         }
 
         private static Suggestion Make(SuggestTarget t, int poseIndex, string? groupId, string key, string tag, Acc a, ISet<string> existing) =>

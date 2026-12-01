@@ -338,7 +338,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             float rowH = Kit.S(22);
             bool selected = !string.IsNullOrEmpty(s.Folder) && string.Equals(s.Folder, n.Rel, StringComparison.OrdinalIgnoreCase);
             bool open = _expanded.Contains(n.Full);
-            switch (FolderRow(w, y, n.Name, open ? "folder-open" : "folder", depth, selected, n.Children.Count > 0, open))
+            switch (FolderRow(w, y, C.DisplayFolderName(n.Name), open ? "folder-open" : "folder", depth, selected, n.Children.Count > 0, open))
             {
                 case RowClick.Select:
                     s.Folder = n.Rel;

@@ -209,7 +209,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 _itemChecks.Clear();
                 _itemWarnings.Clear();
             }
-            Gfx.Text(new Rect(0, y, w, Kit.S(22)), Kit.Fit(pose.DisplayName, Kit.Title, w), Kit.Title, Kit.Text);
+            Gfx.Text(new Rect(0, y, w, Kit.S(22)), Kit.Fit(C.DisplayNameOf(pose), Kit.Title, w), Kit.Title, Kit.Text);
             y += Kit.S(26);
             bool oneChar = C.SelectedChars.Count == 1;
             if (Widgets.Button(new Rect(0, y, w, rowH), "Add selected workspace item(s)", "plus", ButtonKind.Normal, oneChar,
