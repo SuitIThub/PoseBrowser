@@ -25,6 +25,9 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
     {
         public string Search = "";
         public bool Regex;
+
+        /// <summary>"Untagged" chip: poses without any tag are OR-ed into the result.</summary>
+        public bool IncludeUntagged;
         public HashSet<string> Include = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         public HashSet<string> Exclude = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -45,6 +48,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
         {
             Search = Search,
             Regex = Regex,
+            IncludeUntagged = IncludeUntagged,
             Include = new HashSet<string>(Include, StringComparer.OrdinalIgnoreCase),
             Exclude = new HashSet<string>(Exclude, StringComparer.OrdinalIgnoreCase),
             ShowUniversal = new HashSet<string>(ShowUniversal, StringComparer.Ordinal),
@@ -85,7 +89,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
             return any;
         }
 
-        public bool HasContentFilters => Include.Count > 0 || Exclude.Count > 0 || Search.Length > 0 || Thumbs != TriState.Any || Groups != TriState.Any;
+        public bool HasContentFilters => IncludeUntagged || Include.Count > 0 || Exclude.Count > 0 || Search.Length > 0 || Thumbs != TriState.Any || Groups != TriState.Any;
     }
 
     /// <summary>One pose as the filter sees it. <see cref="Tags"/> are the effective tags (pose ∪ group).</summary>
@@ -113,6 +117,9 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
 
         public string? RegexError;
 
+        /// <summary>Hits of the "Untagged" chip if it were toggled on (its share when it is on).</summary>
+        public int UntaggedCountIfToggled;
+
         internal ulong[] UniversalBits = new ulong[0];
         internal Dictionary<int, int> PositionOf = new Dictionary<int, int>();
 
@@ -131,7 +138,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
         private readonly int _words;
         private readonly Dictionary<string, ulong[]> _tagBits = new Dictionary<string, ulong[]>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, ulong[]> _catHasAny = new Dictionary<string, ulong[]>(StringComparer.Ordinal);
-        private readonly ulong[] _hasThumb, _inGroup;
+        private readonly ulong[] _hasThumb, _inGroup, _untagged;
         private readonly Dictionary<SortMode, int[]> _order = new Dictionary<SortMode, int[]>();
         private string? _rxSource;
         private Regex? _rx;
@@ -149,9 +156,14 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
             _words = (items.Count + 63) >> 6;
             _hasThumb = new ulong[_words];
             _inGroup = new ulong[_words];
+            _untagged = new ulong[_words];
             for (int p = 0; p < items.Count; p++)
             {
                 var it = items[p];
+                bool anyTag = false;
+                foreach (var tg in it.Tags)
+                    if (!string.IsNullOrEmpty(tg)) { anyTag = true; break; }
+                if (!anyTag) Set(_untagged, p);
                 if (it.HasThumb) Set(_hasThumb, p);
                 if (!string.IsNullOrEmpty(it.GroupId)) Set(_inGroup, p);
                 foreach (var tag in it.Tags)
@@ -219,6 +231,27 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
 
             var match = (ulong[])baseMask.Clone();
             foreach (var m in catMask.Values) And(match, m);
+            if (s.IncludeUntagged)
+            {
+                // general OR: untagged poses join whatever the tags matched (alone: only untagged poses)
+                if (catMask.Count == 0) for (int i = 0; i < match.Length; i++) match[i] = 0;
+                var un = (ulong[])baseMask.Clone();
+                And(un, _untagged);
+                Or(match, un);
+            }
+            {
+                var tagOnly = (ulong[])baseMask.Clone();
+                foreach (var m in catMask.Values) And(tagOnly, m);
+                var un = (ulong[])baseMask.Clone();
+                And(un, _untagged);
+                if (s.IncludeUntagged) res.UntaggedCountIfToggled = PopAnd(match, _untagged);
+                else
+                {
+                    if (catMask.Count == 0) for (int i = 0; i < tagOnly.Length; i++) tagOnly[i] = 0;
+                    Or(tagOnly, un);
+                    res.UntaggedCountIfToggled = PopAnd(tagOnly, tagOnly);
+                }
+            }
 
             // universal flag: matched through a "fits anywhere" category without its own tag
             var uniBits = new ulong[_words];

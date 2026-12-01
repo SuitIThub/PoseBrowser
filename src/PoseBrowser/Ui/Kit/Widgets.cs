@@ -94,7 +94,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 }
             }
             if (hover && tooltip != null) Tooltip.Set(r, tooltip);
-            return enabled && Clicked(r);
+            bool clicked = Clicked(r);
+            return enabled && clicked;
         }
 
         public static bool IconButton(Rect r, string icon, string? tooltip = null, bool active = false, bool enabled = true)
@@ -109,13 +110,14 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 Icons.Draw(Kit.Sq(r, Mathf.Min(r.width, r.height) * 0.62f), icon, fg);
             }
             if (hover && tooltip != null) Tooltip.Set(r, tooltip);
-            return enabled && Clicked(r);
+            bool clicked = Clicked(r);
+            return enabled && clicked;
         }
 
         public static float ChipWidth(string label, int? count)
         {
             float w = Kit.TextWidth(label, Kit.Small) + Kit.S(16);
-            if (count.HasValue) w += Kit.TextWidth(count.Value.ToString(), Kit.Small) + Kit.S(6);
+            if (count.HasValue) w += Kit.TextWidth(Kit.Num(count.Value), Kit.Small) + Kit.S(6);
             return w;
         }
 
@@ -139,7 +141,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 float x = r.x + Kit.S(8);
                 if (count.HasValue)
                 {
-                    string c = count.Value.ToString();
+                    string c = Kit.Num(count.Value);
                     float cw = Kit.TextWidth(c, st);
                     Gfx.Text(new Rect(x, r.y, r.width - Kit.S(16) - cw - Kit.S(6), r.height), label, st, fg);
                     Gfx.Text(new Rect(r.xMax - Kit.S(8) - cw, r.y, cw, r.height), c, st, fg * new Color(1, 1, 1, 0.65f));
@@ -151,9 +153,10 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             }
             if (hover && tooltip != null) Tooltip.Set(r, tooltip);
             // right click is allowed on disabled chips (exclude works even with 0 hits)
-            if (Clicked(r, 1)) return ChipClick.Right;
-            if (enabled && Clicked(r, 0)) return ChipClick.Left;
-            return ChipClick.None;
+            bool right = Clicked(r, 1);
+            bool left = Clicked(r, 0);
+            if (right) return ChipClick.Right;
+            return enabled && left ? ChipClick.Left : ChipClick.None;
         }
 
         /// <summary>Checkbox with label. Returns the new value.</summary>
@@ -171,7 +174,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 Gfx.Text(new Rect(box.xMax + Kit.S(6), r.y, r.width - b - Kit.S(6), r.height), label, Kit.Body, fg);
             }
             if (hover && tooltip != null) Tooltip.Set(r, tooltip);
-            return enabled && Clicked(r) ? !value : value;
+            bool clicked = Clicked(r);
+            return enabled && clicked ? !value : value;
         }
 
         /// <summary>On/off pill switch. Returns the new value.</summary>

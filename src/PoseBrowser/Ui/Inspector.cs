@@ -11,6 +11,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
     internal sealed partial class Inspector
     {
         private static readonly string[] TabNames = { "Selection", "History", "Stash", "Items", "Chars" };
+        private static readonly string[] ScrollIds = { "pb_insp_0", "pb_insp_1", "pb_insp_2", "pb_insp_3", "pb_insp_4" };
+        private readonly List<Box> _flow = new List<Box>();
         private readonly PoseBrowserNextWindow _w;
         private readonly Dictionary<int, float> _contentH = new Dictionary<int, float>();
         private string _tagInput = "";
@@ -43,7 +45,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 C.SaveOptions();
             }
             Rect view = new Rect(r.x, r.y + rowH + Kit.S(8), r.width, r.height - rowH - Kit.S(8));
-            string id = "pb_insp_" + nt;
+            string id = ScrollIds[nt];
             float ch = _contentH.TryGetValue(nt, out var h) ? h : view.height;
             float scroll = VirtualScroll.Begin(view, id, ch);
             _viewHeight = view.height;
@@ -317,7 +319,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             {
                 _widths.Clear();
                 foreach (var t in tags) _widths.Add(Widgets.ChipWidth(t + " ×", null));
-                var rects = FlowWrap.Layout(_widths, w, chipH, Kit.S(4), out float h);
+                FlowWrap.Layout(_widths, w, chipH, Kit.S(4), _flow, out float h);
+                    var rects = _flow;
                 for (int i = 0; i < tags.Count; i++)
                 {
                     string t = tags[i];
@@ -352,7 +355,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 {
                     _widths.Clear();
                     foreach (var t in _tagScratch) _widths.Add(Widgets.ChipWidth(t, null));
-                    var rects = FlowWrap.Layout(_widths, w, chipH, Kit.S(4), out float h);
+                    FlowWrap.Layout(_widths, w, chipH, Kit.S(4), _flow, out float h);
+                    var rects = _flow;
                     for (int i = 0; i < _tagScratch.Count; i++)
                     {
                         var rr = new Rect(rects[i].X, y + rects[i].Y, rects[i].W, rects[i].H);
@@ -376,7 +380,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             _widths.Clear();
             foreach (var a in actions) _widths.Add(Mathf.Max(Kit.S(86), Kit.TextWidth(a.label, Kit.Body) + Kit.S(40)));
             // spread buttons evenly per line
-            var rects = FlowWrap.Layout(_widths, w, rowH, Kit.S(6), out float h);
+            FlowWrap.Layout(_widths, w, rowH, Kit.S(6), _flow, out float h);
+            var rects = _flow;
             for (int i = 0; i < actions.Count; i++)
             {
                 var b = rects[i];

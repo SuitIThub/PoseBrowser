@@ -87,8 +87,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 float w, h;
                 switch (_kind)
                 {
-                    case Kind.Prompt: w = Kit.S(340); h = Kit.S(132); break;
-                    case Kind.Confirm: w = Kit.S(360); h = Kit.S(128); break;
+                    case Kind.Prompt: w = Mathf.Min(Kit.S(340), all.width - Kit.S(24)); h = Kit.S(132); break;
+                    case Kind.Confirm: w = Mathf.Min(Kit.S(360), all.width - Kit.S(24)); h = Kit.S(128); break;
                     default: w = Mathf.Min(Kit.S(_customW), all.width - Kit.S(24)); h = Mathf.Min(Kit.S(_customH), all.height - Kit.S(24)); break;
                 }
                 Rect card = new Rect(all.center.x - w * 0.5f, all.center.y - h * 0.5f, w, h);

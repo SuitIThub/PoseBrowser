@@ -16,7 +16,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         private static readonly Dictionary<string, State> _states = new Dictionary<string, State>();
         private static readonly int ThumbHash = "pb_vscroll".GetHashCode();
-        private static readonly Stack<(string id, Rect view, float content)> _open = new Stack<(string, Rect, float)>();
+        private static readonly Stack<(string id, Rect view, float content, int cid)> _open = new Stack<(string, Rect, float, int)>();
 
         public static float BarWidth => Kit.S(8);
 
@@ -44,7 +44,9 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 e.Use();
             }
             s.Y = Mathf.Clamp(s.Y, 0f, max);
-            _open.Push((id, view, contentHeight));
+            // the thumb's control id is taken before the content so it stays stable while rows change during a drag
+            int cid = GUIUtility.GetControlID(ThumbHash, FocusType.Passive, view);
+            _open.Push((id, view, contentHeight, cid));
             GUI.BeginGroup(view);
             return s.Y;
         }
@@ -53,7 +55,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         {
             GUI.EndGroup();
             if (_open.Count == 0) return;
-            var (id, view, content) = _open.Pop();
+            var (id, view, content, cid) = _open.Pop();
             if (content <= view.height) return;
             var s = _states[id];
             float max = content - view.height;
@@ -62,7 +64,6 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             float thumbH = Mathf.Max(Kit.S(28), track.height * view.height / content);
             float thumbY = track.y + (track.height - thumbH) * (max > 0 ? s.Y / max : 0f);
             Rect thumb = new Rect(track.x, thumbY, barW, thumbH);
-            int cid = GUIUtility.GetControlID(ThumbHash, FocusType.Passive, track);
             Event e = Event.current;
             switch (e.GetTypeForControl(cid))
             {

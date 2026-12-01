@@ -67,6 +67,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                     C.FlushSaves();
                 }
                 Menus.Close();
+                Dialogs?.Close();
             }
             else
             {
@@ -151,6 +152,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         private void DrawContents(int id)
         {
+            Menus.CurrentWindow = windowID;
             var t = Kit.T;
             Rect all = new Rect(0, 0, windowRect.width, windowRect.height);
             if (Event.current.type == EventType.Repaint)
@@ -197,17 +199,28 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             float tabH = Kit.S(22);
             for (int i = 0; i < tabs.Count; i++)
             {
-                _headerItems.Add(new OverflowItem("tab" + i, Widgets.ChipWidth(tabs[i].Name, null) + Kit.S(14), 1));
+                _headerItems.Add(new OverflowItem("tab", Widgets.ChipWidth(tabs[i].Label, null) + Kit.S(6), 1));
                 _headerTabKeys.Add(tabs[i].Name);
             }
             _headerItems.Add(new OverflowItem("undo", icon, 2));
             _headerItems.Add(new OverflowItem("redo", icon, 2));
             _headerItems.Add(new OverflowItem("left", icon, 3));
             _headerItems.Add(new OverflowItem("right", icon, 3));
-            var fit = OverflowRow.Fit(_headerItems, Mathf.Max(0, x1 - x0), Kit.S(4), 0f);
+            // the fit only changes with the width or the tab list: recompute then, not on every event
+            float avail = Mathf.Max(0, x1 - x0);
+            if (_fit == null || Mathf.Abs(avail - _fitW) > 0.5f || _fitTabsVersion != _tabsVersion || _fitScale != Kit.T.Scale)
+            {
+                _fit = OverflowRow.Fit(_headerItems, avail, Kit.S(4), 0f);
+                _fitW = avail;
+                _fitTabsVersion = _tabsVersion;
+                _fitScale = Kit.T.Scale;
+                _fitVisible.Clear();
+                foreach (int v in _fit.Visible) _fitVisible.Add(v);
+            }
+            var fit = _fit;
             _overflowMenuItems.Clear();
             float x = x0;
-            var visible = new HashSet<int>(fit.Visible);
+            var visible = _fitVisible;
             // tabs left-aligned, icons right-aligned
             for (int i = 0; i < _headerItems.Count; i++)
             {
@@ -216,7 +229,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 Rect cr = new Rect(x, r.center.y - tabH * 0.5f, _headerItems[i].Width, tabH);
                 bool active = C.Filters.ActiveKey == tb.Key;
                 var state = active ? ChipState.Include : ChipState.Neutral;
-                if (Widgets.Chip(cr, (tb.Selected ? "● " : "") + tb.Name, null, state, "Filter of " + tb.Name) != ChipClick.None)
+                if (Widgets.Chip(cr, tb.Label, null, state, tb.Tip) != ChipClick.None)
                     C.ActivateCharacterFilter(tb.Key, tb.Name);
                 x += cr.width + Kit.S(4);
             }
@@ -270,9 +283,16 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             public int Key;
             public string Name;
             public bool Selected;
+            public string Label, Tip;
         }
 
         private readonly List<CharTab> _tabs = new List<CharTab>();
+        private readonly List<CharTab> _tabsScratch = new List<CharTab>();
+        private int _tabsVersion;
+        private OverflowResult? _fit;
+        private float _fitW, _fitScale;
+        private int _fitTabsVersion = -1;
+        private readonly HashSet<int> _fitVisible = new HashSet<int>();
         private float _tabsAt;
 
         /// <summary>Characters that get a filter tab: selected ones, the active one and those with a live filter.</summary>
@@ -280,6 +300,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         {
             if (Time.realtimeSinceStartup - _tabsAt < 0.25f) return _tabs;
             _tabsAt = Time.realtimeSinceStartup;
+            _tabsScratch.Clear();
+            _tabsScratch.AddRange(_tabs);
             _tabs.Clear();
             var selectedKeys = new HashSet<int>();
             foreach (var oci in C.SelectedChars)
@@ -288,8 +310,17 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             foreach (var p in C.SceneChars)
             {
                 if (!selectedKeys.Contains(p.DicKey) && !live.Contains(p.DicKey) && C.Filters.ActiveKey != p.DicKey) continue;
-                _tabs.Add(new CharTab { Key = p.DicKey, Name = StudioCharacterSelection.GetDisplayName(p.Oci), Selected = selectedKeys.Contains(p.DicKey) });
+            {
+                string name = StudioCharacterSelection.GetDisplayName(p.Oci);
+                bool sel = selectedKeys.Contains(p.DicKey);
+                int old = _tabsScratch.FindIndex(t => t.Key == p.DicKey && t.Name == name && t.Selected == sel);
+                _tabs.Add(old >= 0 ? _tabsScratch[old] : new CharTab { Key = p.DicKey, Name = name, Selected = sel, Label = (sel ? "● " : "") + name, Tip = "Filter of " + name });
             }
+            }
+            bool same = _tabs.Count == _tabsScratch.Count;
+            for (int k = 0; same && k < _tabs.Count; k++)
+                same = _tabs[k].Key == _tabsScratch[k].Key && ReferenceEquals(_tabs[k].Label, _tabsScratch[k].Label);
+            if (!same) _tabsVersion++;
             return _tabs;
         }
 

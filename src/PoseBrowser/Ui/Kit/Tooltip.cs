@@ -9,6 +9,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         private static string? _text, _pending;
         private static Rect _target, _pendingTarget;
         private static float _since;
+        private static int _owner;
         private static readonly GUIContent _content = new GUIContent();
 
         public static void Set(Rect target, string text)
@@ -16,12 +17,14 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             if (Event.current.type != EventType.Repaint) return;
             _pending = text;
             _pendingTarget = target;
+            _owner = Menus.CurrentWindow;
         }
 
         public static void DrawActive(Rect clip)
         {
             Event e = Event.current;
             if (e.type != EventType.Repaint) return;
+            if (_pending != null && _owner != Menus.CurrentWindow) return;
             if (_pending == null)
             {
                 _text = null;

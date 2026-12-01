@@ -61,6 +61,14 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             PoseBrowserFilterPresets.Save(PoseBrowserFilterPresets.GetDefaultPath(), list);
         }
 
+        /// <summary>Changes only the name (the preset's filter stays as it was).</summary>
+        public void RenamePreset(PoseBrowserFilterPreset p, string name)
+        {
+            if (string.IsNullOrEmpty(name?.Trim())) return;
+            p.name = name!.Trim();
+            PoseBrowserFilterPresets.Save(PoseBrowserFilterPresets.GetDefaultPath(), (List<PoseBrowserFilterPreset>)Presets);
+        }
+
         public void DeletePreset(PoseBrowserFilterPreset p)
         {
             var list = (List<PoseBrowserFilterPreset>)Presets;
@@ -85,14 +93,18 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         private static bool SameSet(string[]? a, HashSet<string> b)
         {
-            var arr = a ?? new string[0];
-            return arr.Length == b.Count && arr.All(b.Contains);
+            if (a == null) return b.Count == 0;
+            if (a.Length != b.Count) return false;
+            foreach (var t in a)
+                if (!b.Contains(t)) return false;
+            return true;
         }
 
         public void ClearFilters()
         {
             var cur = Filters.Current;
             cur.Search = "";
+            cur.IncludeUntagged = false;
             cur.Include.Clear();
             cur.Exclude.Clear();
             cur.Thumbs = TriState.Any;

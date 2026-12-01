@@ -76,6 +76,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         public void Move(IList<PoseGridItem> items, string destFull)
         {
             if (!Directory.Exists(destFull)) return;
+            var removed = new List<string>();
+            var added = new List<string>();
             foreach (var it in items)
             {
                 string oldPath = it.FilePath;
@@ -84,8 +86,10 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 _groupDb.OnItemPathChanged(oldRel, it);
                 _itemDb.OnItemPathChanged(oldRel, it);
                 _thumbs?.InvalidatePath(oldPath);
-                Library.NotifyMoved(oldPath, it.FilePath);
+                removed.Add(oldPath);
+                added.Add(it.FilePath);
             }
+            Library.NotifyBatch(removed, added);
             RefreshMetadata();
         }
 
@@ -98,9 +102,9 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 var copy = _dataService.CopyPoseFileToFolder(it, destFull, _tagDb);
                 if (copy == null) continue;
                 _itemDb.CopyItemsFromTo(it, copy);
-                Library.NotifyChanged(copy.FilePath);
                 copies.Add(copy);
             }
+            Library.NotifyBatch(new string[0], copies.Select(c => c.FilePath));
             RefreshMetadata();
             return copies;
         }
@@ -168,7 +172,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 _thumbs?.InvalidatePath(it.FilePath);
             }
             _dataService.DeletePoseFiles(items, _tagDb);
-            foreach (var it in items) Library.NotifyRemoved(it.FilePath);
+            Library.NotifyBatch(items.Select(i => i.FilePath), new string[0]);
             SelectedPoses.Clear();
             AnchorPose = -1;
             RefreshMetadata();

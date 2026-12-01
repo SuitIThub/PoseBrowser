@@ -9,6 +9,14 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Layout
         public static List<Box> Layout(IReadOnlyList<float> widths, float lineWidth, float itemHeight, float gap, out float totalHeight)
         {
             var result = new List<Box>(widths.Count);
+            Layout(widths, lineWidth, itemHeight, gap, result, out totalHeight);
+            return result;
+        }
+
+        /// <summary>Allocation-free variant: <paramref name="result"/> is cleared and filled.</summary>
+        public static void Layout(IReadOnlyList<float> widths, float lineWidth, float itemHeight, float gap, List<Box> result, out float totalHeight)
+        {
+            result.Clear();
             float x = 0, y = 0;
             bool lineHasItems = false;
             for (int i = 0; i < widths.Count; i++)
@@ -30,7 +38,6 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Layout
                 }
             }
             totalHeight = widths.Count == 0 ? 0 : y + itemHeight;
-            return result;
         }
     }
 }

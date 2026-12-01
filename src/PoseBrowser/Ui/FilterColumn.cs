@@ -17,13 +17,14 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         private float _contentH = 400f;
         private readonly HashSet<string> _expanded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _collapsedCats = new HashSet<string>(StringComparer.Ordinal) { TagCategories.OtherId };
-        private readonly Dictionary<string, List<string>> _subfolderCache = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-        private float _subfolderCacheAt;
         private FacetIndex? _tagsFor;
         private int _tagsForCatVersion = -1;
         private readonly Dictionary<string, List<string>> _tagsByCat = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         private readonly List<float> _widths = new List<float>();
         private static readonly string[] ThumbNames = { "Any", "With image", "No image" };
+        private static readonly string[] FollowNames = { "Auto", "Manual" };
+        private readonly List<Box> _flow = new List<Box>();
+        private string _followFor = "\u0001", _followLabel = "";
         private static readonly string[] GroupNames = { "Any", "Groups", "No groups" };
         private static readonly string[] SortNames = { "Name", "Used", "Changed", "Created" };
         private static readonly SortMode[] SortModes = { SortMode.Name, SortMode.LastUsed, SortMode.Modified, SortMode.Created };
@@ -32,7 +33,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         private PoseBrowserController C => _w.C;
 
-        public void InvalidateFolders() => _subfolderCache.Clear();
+        public void InvalidateFolders() => _rootNode = null;
 
         public void Draw(Rect r)
         {
@@ -81,10 +82,15 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         {
             float rowH = Kit.S(22);
             string who = C.Filters.ActiveKey.HasValue ? C.Filters.NameOf(C.Filters.ActiveKey.Value) : "";
-            Widgets.Label(new Rect(0, y, w - Kit.S(110), rowH), "Filter of " + (string.IsNullOrEmpty(who) ? "everyone" : who), dim: true, small: true);
+            if (!ReferenceEquals(who, _followFor))
+            {
+                _followFor = who;
+                _followLabel = "Filter of " + (string.IsNullOrEmpty(who) ? "everyone" : who);
+            }
+            Widgets.Label(new Rect(0, y, w - Kit.S(110), rowH), _followLabel, dim: true, small: true);
             Rect tabs = new Rect(w - Kit.S(106), y, Kit.S(106), rowH);
             int cur = C.Filters.Mode == FilterFollowMode.Automatic ? 0 : 1;
-            int mode = Widgets.Tabs(tabs, new[] { "Auto", "Manual" }, cur);
+            int mode = Widgets.Tabs(tabs, FollowNames, cur);
             if (mode != cur) C.SetFollowMode(mode == 0 ? FilterFollowMode.Automatic : FilterFollowMode.Manual);
             if (Kit.Hover(tabs)) Tooltip.Set(tabs, "Auto: clicking a character in Studio switches to its filter. Manual: only the tabs at the top switch.");
             y += rowH + Kit.S(4);
@@ -111,13 +117,20 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             }
             _widths.Clear();
             foreach (var p in presets) _widths.Add(Widgets.ChipWidth(p.name, null));
-            var rects = FlowWrap.Layout(_widths, w, rowH, Kit.S(4), out float h);
+            FlowWrap.Layout(_widths, w, rowH, Kit.S(4), _flow, out float h);
+            var rects = _flow;
             for (int i = 0; i < presets.Count; i++)
             {
                 var p = presets[i];
                 var rr = new Rect(rects[i].X, y + rects[i].Y, rects[i].W, rects[i].H);
-                string tip = string.Join(", ", (p.includeTags ?? new string[0]).Concat((p.excludeTags ?? new string[0]).Select(t => "not " + t)).ToArray());
-                var click = Widgets.Chip(rr, p.name, null, C.PresetMatchesCurrent(p) ? ChipState.Include : ChipState.Neutral, tip.Length > 0 ? tip + "  ·  right-click for options" : "Right-click for options");
+                string? tip = null;
+                if (Kit.Hover(rr))
+                {
+                    // built only while hovered (no per-event string work)
+                    string tags = string.Join(", ", (p.includeTags ?? new string[0]).Concat((p.excludeTags ?? new string[0]).Select(t => "not " + t)).ToArray());
+                    tip = tags.Length > 0 ? tags + "  ·  right-click for options" : "Right-click for options";
+                }
+                var click = Widgets.Chip(rr, p.name, null, C.PresetMatchesCurrent(p) ? ChipState.Include : ChipState.Neutral, tip);
                 if (click == ChipClick.Left) C.ApplyPreset(p);
                 else if (click == ChipClick.Right)
                 {
@@ -125,7 +138,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                     Menus.Open("pb_preset", new Vector2(rr.x, rr.yMax), new List<MenuItem>
                     {
                         new MenuItem("Update with current filter", "refresh-cw", () => C.SavePresetFromCurrent(pp.name, pp)),
-                        new MenuItem("Rename…", "pencil", () => _w.Dialogs.Prompt("Rename preset", pp.name, "Name", n => C.SavePresetFromCurrent(n, pp))),
+                        new MenuItem("Rename…", "pencil", () => _w.Dialogs.Prompt("Rename preset", pp.name, "Name", n => C.RenamePreset(pp, n))),
                         MenuItem.Sep(),
                         new MenuItem("Delete preset", "trash-2", () => C.DeletePreset(pp), danger: true)
                     });
@@ -152,6 +165,17 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         {
             RebuildTagLists();
             float chipH = Kit.S(22);
+            {
+                int n = C.Result.UntaggedCountIfToggled;
+                float cw = Widgets.ChipWidth("Untagged", n);
+                var st = s.IncludeUntagged ? ChipState.Include : n == 0 ? ChipState.Disabled : ChipState.Neutral;
+                if (Widgets.Chip(new Rect(0, y, cw, chipH), "Untagged", n, st, "Also show poses that have no tags at all (OR)") == ChipClick.Left)
+                {
+                    s.IncludeUntagged = !s.IncludeUntagged;
+                    C.FilterChanged();
+                }
+                y += chipH + Kit.S(8);
+            }
             foreach (var cat in C.Categories.Categories)
             {
                 if (!_tagsByCat.TryGetValue(cat.Id, out var tags) || tags.Count == 0) continue;
@@ -178,7 +202,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 if (!open) continue;
                 _widths.Clear();
                 foreach (var t in tags) _widths.Add(Widgets.ChipWidth(t, Count(t)));
-                var rects = FlowWrap.Layout(_widths, w, chipH, Kit.S(4), out float h);
+                FlowWrap.Layout(_widths, w, chipH, Kit.S(4), _flow, out float h);
+                var rects = _flow;
                 for (int i = 0; i < tags.Count; i++)
                 {
                     string tag = tags[i];
@@ -248,6 +273,41 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         }
 
         // ---------------------------------------------------------------- folders
+        // Folder rows are cached (path, rel, name, children) and only rebuilt when the library changes or a folder
+        // operation runs — no periodic disk enumeration, no closures per row.
+
+        private sealed class FolderNode
+        {
+            public string Full = "", Rel = "", Name = "";
+            public List<FolderNode> Children = new List<FolderNode>();
+        }
+
+        private FolderNode? _rootNode;
+        private int _folderLibVersion = -1;
+
+        private FolderNode Root()
+        {
+            if (_rootNode != null && _folderLibVersion == C.Library.Version) return _rootNode;
+            _folderLibVersion = C.Library.Version;
+            _rootNode = Build(C.PoseRoot, 0);
+            return _rootNode;
+        }
+
+        private FolderNode Build(string full, int depth)
+        {
+            var n = new FolderNode { Full = full, Rel = C.FolderRelOf(full), Name = Path.GetFileName(full) };
+            if (depth < 16)
+                foreach (var sub in PoseBrowserController.SubfoldersOf(full)) n.Children.Add(Build(sub, depth + 1));
+            return n;
+        }
+
+        private enum RowClick
+        {
+            None,
+            Select,
+            Toggle,
+            Menu
+        }
 
         private float DrawFolders(float w, float y, FilterState s)
         {
@@ -256,17 +316,14 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             if (Widgets.IconButton(new Rect(w - rowH, y - Kit.S(2), rowH, rowH), "folder-plus", "New folder in the selected folder"))
             {
                 string parent = C.FolderFull(s.Folder);
-                _w.Dialogs.Prompt("New folder", "", "Folder name", n => { if (C.CreateFolder(parent, n, out _)) _subfolderCache.Clear(); });
+                _w.Dialogs.Prompt("New folder", "", "Folder name", n => { if (C.CreateFolder(parent, n, out _)) InvalidateFolders(); });
             }
             y += Kit.S(22);
-            y = FolderRow(w, y, "All poses", "layers", 0, s.Folder == null, () => { s.Folder = null; s.FolderRecursive = true; C.FilterChanged(); }, null);
-            y = FolderRow(w, y, "Root only", "folder", 0, s.Folder == "" && !s.FolderRecursive, () => { s.Folder = ""; s.FolderRecursive = false; C.FilterChanged(); }, null);
-            if (Time.realtimeSinceStartup - _subfolderCacheAt > 5f)
-            {
-                _subfolderCache.Clear();
-                _subfolderCacheAt = Time.realtimeSinceStartup;
-            }
-            y = FolderChildren(w, y, C.PoseRoot, 0, s);
+            if (FolderRow(w, y, "All poses", "layers", 0, s.Folder == null, false, false) == RowClick.Select) { s.Folder = null; s.FolderRecursive = true; C.FilterChanged(); }
+            y += rowH + Kit.S(1);
+            if (FolderRow(w, y, "Root only", "folder", 0, s.Folder == "" && !s.FolderRecursive, false, false) == RowClick.Select) { s.Folder = ""; s.FolderRecursive = false; C.FilterChanged(); }
+            y += rowH + Kit.S(1);
+            foreach (var child in Root().Children) y = FolderTree(w, y, child, 1, s);
             if (!string.IsNullOrEmpty(s.Folder))
             {
                 bool rec = Widgets.Toggle(new Rect(0, y + Kit.S(2), w, Kit.S(20)), "Include subfolders", s.FolderRecursive);
@@ -276,49 +333,52 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             return y;
         }
 
-        private float FolderChildren(float w, float y, string full, int depth, FilterState s)
+        private float FolderTree(float w, float y, FolderNode n, int depth, FilterState s)
         {
-            foreach (var sub in Subfolders(full))
+            float rowH = Kit.S(22);
+            bool selected = !string.IsNullOrEmpty(s.Folder) && string.Equals(s.Folder, n.Rel, StringComparison.OrdinalIgnoreCase);
+            bool open = _expanded.Contains(n.Full);
+            switch (FolderRow(w, y, n.Name, open ? "folder-open" : "folder", depth, selected, n.Children.Count > 0, open))
             {
-                string rel = C.FolderRelOf(sub);
-                bool selected = !string.IsNullOrEmpty(s.Folder) && string.Equals(s.Folder, rel, StringComparison.OrdinalIgnoreCase);
-                bool open = _expanded.Contains(sub);
-                string subFull = sub;
-                y = FolderRow(w, y, Path.GetFileName(sub), open ? "folder-open" : "folder", depth + 1, selected,
-                    () => { s.Folder = rel; s.FolderRecursive = false; C.FilterChanged(); },
-                    Subfolders(sub).Count > 0 ? (Action)(() => { if (!_expanded.Remove(subFull)) _expanded.Add(subFull); }) : null,
-                    open, subFull);
-                if (open) y = FolderChildren(w, y, sub, depth + 1, s);
+                case RowClick.Select:
+                    s.Folder = n.Rel;
+                    s.FolderRecursive = false;
+                    C.FilterChanged();
+                    break;
+                case RowClick.Toggle:
+                    if (!_expanded.Remove(n.Full)) _expanded.Add(n.Full);
+                    break;
+                case RowClick.Menu:
+                    FolderMenu(n.Full, new Vector2(Kit.S(12) * depth + Kit.S(20), y + rowH));
+                    break;
             }
+            y += rowH + Kit.S(1);
+            if (open)
+                foreach (var c in n.Children) y = FolderTree(w, y, c, depth + 1, s);
             return y;
         }
 
-        private List<string> Subfolders(string full)
-        {
-            if (!_subfolderCache.TryGetValue(full, out var subs))
-                _subfolderCache[full] = subs = PoseBrowserController.SubfoldersOf(full).ToList();
-            return subs;
-        }
-
-        private float FolderRow(float w, float y, string label, string icon, int depth, bool selected, Action onClick, Action? onToggle, bool open = false, string? full = null)
+        private RowClick FolderRow(float w, float y, string label, string icon, int depth, bool selected, bool hasChildren, bool open)
         {
             float rowH = Kit.S(22);
             Rect row = new Rect(0, y, w, rowH);
             float indent = Kit.S(12) * depth;
-            bool hover = Kit.Hover(row);
             if (Event.current.type == EventType.Repaint)
             {
                 if (selected) Gfx.Rect(row, Kit.Accent * new Color(1, 1, 1, 0.22f), Kit.T.RadiusChip);
-                else if (hover) Gfx.Rect(row, Kit.CardBg, Kit.T.RadiusChip);
-                if (onToggle != null) Icons.Draw(new Rect(indent, y + Kit.S(5), Kit.S(12), Kit.S(12)), open ? "chevron-down" : "chevron-right", Kit.TextDim);
+                else if (Kit.Hover(row)) Gfx.Rect(row, Kit.CardBg, Kit.T.RadiusChip);
+                if (hasChildren) Icons.Draw(new Rect(indent, y + Kit.S(5), Kit.S(12), Kit.S(12)), open ? "chevron-down" : "chevron-right", Kit.TextDim);
                 Icons.Draw(new Rect(indent + Kit.S(14), y + Kit.S(4), Kit.S(14), Kit.S(14)), icon, selected ? Kit.Accent : Kit.TextDim);
                 Gfx.Text(new Rect(indent + Kit.S(32), y, w - indent - Kit.S(34), rowH), Kit.Fit(label, Kit.Body, w - indent - Kit.S(34)), Kit.Body, Kit.Text);
             }
-            Rect chevron = new Rect(indent, y, Kit.S(14), rowH);
-            if (onToggle != null && Widgets.Clicked(chevron)) onToggle();
-            else if (full != null && Widgets.Clicked(row, 1)) FolderMenu(full, new Vector2(row.x + indent + Kit.S(20), row.yMax));
-            else if (Widgets.Clicked(row)) onClick();
-            return y + rowH + Kit.S(1);
+            // fixed number of control ids per row (stable across events)
+            bool chev = Widgets.Clicked(new Rect(indent, y, Kit.S(14), rowH));
+            bool menu = Widgets.Clicked(row, 1);
+            bool click = Widgets.Clicked(row);
+            if (chev && hasChildren) return RowClick.Toggle;
+            if (menu && depth > 0) return RowClick.Menu;
+            if (click || chev) return RowClick.Select;
+            return RowClick.None;
         }
 
         private void FolderMenu(string full, Vector2 at)
@@ -326,17 +386,18 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             string name = Path.GetFileName(full);
             Menus.Open("pb_folder", at, new List<MenuItem>
             {
-                new MenuItem("New folder inside…", "folder-plus", () => _w.Dialogs.Prompt("New folder in " + name, "", "Folder name", n => { if (C.CreateFolder(full, n, out _)) _subfolderCache.Clear(); })),
+                new MenuItem("New folder inside…", "folder-plus", () => _w.Dialogs.Prompt("New folder in " + name, "", "Folder name", n => { if (C.CreateFolder(full, n, out _)) InvalidateFolders(); })),
                 new MenuItem("Rename…", "pencil", () => _w.Dialogs.Prompt("Rename folder", name, "Folder name", n =>
                 {
-                    if (!C.RenameFolder(full, n, out _)) return;
-                    _subfolderCache.Clear();
-                    C.Filters.Current.Folder = null;
+                    string oldRel = C.FolderRelOf(full);
+                    if (!C.RenameFolder(full, n, out string? newFull) || newFull == null) return;
+                    InvalidateFolders();
+                    C.Filters.RemapFolder(oldRel, C.FolderRelOf(newFull));
                     C.FilterChanged();
                 })),
                 new MenuItem("Export folder (ZIP)…", "upload", () => _w.Dialogs.ExportBranch(full)),
                 MenuItem.Sep(),
-                new MenuItem("Delete (empty only)", "trash-2", () => { if (C.DeleteEmptyFolder(full)) _subfolderCache.Clear(); }, danger: true)
+                new MenuItem("Delete (empty only)", "trash-2", () => { if (C.DeleteEmptyFolder(full)) InvalidateFolders(); }, danger: true)
             });
         }
     }

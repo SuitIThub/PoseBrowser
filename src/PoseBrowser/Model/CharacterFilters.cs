@@ -59,16 +59,44 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
 
         public string NameOf(int dicKey) => _liveNames.TryGetValue(dicKey, out var n) ? n : "";
 
-        /// <summary>Drops live states of characters that no longer exist (name memory is kept).</summary>
-        public void PruneTo(IEnumerable<int> existingKeys)
+        /// <summary>Drops live states of characters that no longer exist, or whose dicKey now belongs to a different
+        /// character (Studio reuses keys after a scene load). Name memory is kept.</summary>
+        public void PruneTo(IEnumerable<(int key, string name)> existing)
         {
-            var keep = new HashSet<int>(existingKeys);
-            foreach (int k in _live.Keys.Where(k => !keep.Contains(k)).ToList())
+            var now = new Dictionary<int, string>();
+            foreach (var (k, n) in existing) now[k] = n ?? "";
+            foreach (int k in _live.Keys.ToList())
             {
+                bool gone = !now.TryGetValue(k, out var name) || !string.Equals(name, NameOf(k), StringComparison.Ordinal);
+                if (!gone) continue;
                 _live.Remove(k);
                 _liveNames.Remove(k);
+                if (ActiveKey == k) ActiveKey = null;
             }
-            if (ActiveKey.HasValue && !keep.Contains(ActiveKey.Value)) ActiveKey = null;
+            if (ActiveKey.HasValue && !now.ContainsKey(ActiveKey.Value)) ActiveKey = null;
+        }
+
+        /// <summary>Scene load: session keys are meaningless now; remembered-by-name filters stay.</summary>
+        public void ClearLive()
+        {
+            _live.Clear();
+            _liveNames.Clear();
+            ActiveKey = null;
+        }
+
+        /// <summary>A folder was renamed: every filter pointing into it follows.</summary>
+        public void RemapFolder(string oldRel, string newRel)
+        {
+            string o = oldRel.Trim('/'), n = newRel.Trim('/');
+            void Fix(FilterState s)
+            {
+                if (s.Folder == null) return;
+                if (string.Equals(s.Folder, o, StringComparison.OrdinalIgnoreCase)) s.Folder = n;
+                else if (s.Folder.StartsWith(o + "/", StringComparison.OrdinalIgnoreCase)) s.Folder = n + s.Folder.Substring(o.Length);
+            }
+            Fix(Shared);
+            foreach (var s in _live.Values) Fix(s);
+            foreach (var s in _byName.Values) Fix(s);
         }
 
         public string ToJson()
@@ -109,6 +137,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
             var sb = new StringBuilder();
             sb.Append("{\"search\":").Append(MiniJson.Quote(s.Search));
             sb.Append(",\"regex\":").Append(s.Regex ? "true" : "false");
+            sb.Append(",\"untagged\":").Append(s.IncludeUntagged ? "true" : "false");
             sb.Append(",\"include\":").Append(Arr(s.Include));
             sb.Append(",\"exclude\":").Append(Arr(s.Exclude));
             sb.Append(",\"showUniversal\":").Append(Arr(s.ShowUniversal));
@@ -131,6 +160,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
             {
                 Search = MiniJson.GetString(o, "search", "") ?? "",
                 Regex = MiniJson.GetBool(o, "regex"),
+                IncludeUntagged = MiniJson.GetBool(o, "untagged"),
                 Folder = MiniJson.GetString(o, "folder"),
                 FolderRecursive = MiniJson.GetBool(o, "recursive", true),
                 Ascending = MiniJson.GetBool(o, "ascending", true)

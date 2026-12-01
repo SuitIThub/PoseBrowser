@@ -61,7 +61,7 @@ namespace PoseBrowser.Tests
             cf.Get(1, "A");
             cf.Get(2, "B");
             cf.Activate(2, "B");
-            cf.PruneTo(new[] { 1 });
+            cf.PruneTo(new[] { (1, "A") });
             Assert.Null(cf.ActiveKey);
             Assert.Equal(new[] { 1 }, cf.LiveKeys);
         }

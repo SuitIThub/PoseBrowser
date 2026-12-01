@@ -96,10 +96,40 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             return st.CalcSize(_content).x;
         }
 
-        /// <summary>Truncates with an ellipsis to fit <paramref name="maxW"/>. Allocates only when cutting.</summary>
+        private static readonly Dictionary<int, string> _nums = new Dictionary<int, string>();
+
+        /// <summary>Cached int → string (counts are drawn every event).</summary>
+        public static string Num(int n)
+        {
+            if (_nums.TryGetValue(n, out var s)) return s;
+            if (_nums.Count > 20000) _nums.Clear();
+            return _nums[n] = n.ToString();
+        }
+
+        private struct FitKey : System.IEquatable<FitKey>
+        {
+            public string S;
+            public int W, F;
+            public bool Equals(FitKey o) => W == o.W && F == o.F && ReferenceEquals(S, o.S);
+            public override bool Equals(object? obj) => obj is FitKey k && Equals(k);
+            public override int GetHashCode() => (System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(S) * 397) ^ (W * 31) ^ F;
+        }
+
+        private static readonly Dictionary<FitKey, string> _fits = new Dictionary<FitKey, string>();
+
+        /// <summary>Truncates with an ellipsis to fit <paramref name="maxW"/>; results are cached per string instance and width.</summary>
         public static string Fit(string s, GUIStyle st, float maxW)
         {
-            if (string.IsNullOrEmpty(s) || TextWidth(s, st) <= maxW) return s;
+            if (string.IsNullOrEmpty(s)) return s;
+            var key = new FitKey { S = s, W = Mathf.RoundToInt(maxW), F = st.fontSize * 2 + (st.fontStyle == FontStyle.Bold ? 1 : 0) };
+            if (_fits.TryGetValue(key, out var cached)) return cached;
+            if (_fits.Count > 6000) _fits.Clear();
+            return _fits[key] = FitUncached(s, st, maxW);
+        }
+
+        private static string FitUncached(string s, GUIStyle st, float maxW)
+        {
+            if (TextWidth(s, st) <= maxW) return s;
             int lo = 0, hi = s.Length;
             while (lo < hi)
             {

@@ -31,6 +31,10 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         private static Rect _rect;
         private static int _openedFrame;
         private static bool _drawingMenu;
+        private static int _owner;
+
+        /// <summary>Set by each window at the start of its window function; menus remember where they were opened.</summary>
+        public static int CurrentWindow;
 
         public static bool IsOpen => _id != null;
 
@@ -49,6 +53,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         public static void Open(string id, Vector2 at, IReadOnlyList<MenuItem> items)
         {
             _id = id;
+            _owner = CurrentWindow;
             _at = GUIUtility.GUIToScreenPoint(at); // stored in screen space: menus may be opened inside scroll groups
             _items = items;
             _openedFrame = Time.frameCount;
@@ -68,7 +73,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         public static void DrawActive(Rect clip)
         {
-            if (_id == null || _items == null) return;
+            if (_id == null || _items == null || _owner != CurrentWindow) return;
             _drawingMenu = true;
             try
             {

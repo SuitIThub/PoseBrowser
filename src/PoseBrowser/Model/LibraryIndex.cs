@@ -74,7 +74,10 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
             }, ct);
         }
 
-        /// <summary>Main thread: adopt a finished background scan.</summary>
+        // Paths this window changed since the last scan was adopted: a scan enumerated before the change must not undo it.
+        private readonly HashSet<string> _touched = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Main thread: adopt a finished background scan (re-applying changes made while it ran).</summary>
         public void Poll()
         {
             List<PoseEntry>? p;
@@ -84,33 +87,56 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
                 _pending = null;
             }
             if (p == null) return;
+            if (_touched.Count > 0)
+            {
+                p.RemoveAll(x => _touched.Contains(x.FullPath));
+                foreach (var path in _touched)
+                {
+                    var e = ReadEntry(path);
+                    if (e != null) p.Add(e);
+                }
+                if (!Scanning) _touched.Clear();
+                SaveCache(p);
+            }
             _snapshot = p;
             Version++;
             Changed?.Invoke();
         }
 
-        public void NotifyChanged(string fullPath)
+        public void NotifyChanged(string fullPath) => NotifyBatch(new string[0], new[] { fullPath });
+
+        public void NotifyRemoved(string fullPath) => NotifyBatch(new[] { fullPath }, new string[0]);
+
+        public void NotifyMoved(string oldFull, string newFull) => NotifyBatch(new[] { oldFull }, new[] { newFull });
+
+        /// <summary>Applies several file changes at once (one snapshot copy, one cache write).</summary>
+        public void NotifyBatch(IEnumerable<string> removed, IEnumerable<string> changed)
         {
-            var e = ReadEntry(Path.GetFullPath(fullPath));
-            var list = new List<PoseEntry>(_snapshot);
-            list.RemoveAll(x => SamePath(x.FullPath, fullPath));
-            if (e != null) list.Add(e);
+            var gone = new HashSet<string>(removed.Select(Full), StringComparer.OrdinalIgnoreCase);
+            var upd = new HashSet<string>(changed.Select(Full), StringComparer.OrdinalIgnoreCase);
+            if (gone.Count == 0 && upd.Count == 0) return;
+            var list = new List<PoseEntry>(_snapshot.Count + upd.Count);
+            foreach (var e in _snapshot)
+                if (!gone.Contains(e.FullPath) && !upd.Contains(e.FullPath)) list.Add(e);
+            foreach (var path in upd)
+            {
+                var e = ReadEntry(path);
+                if (e != null) list.Add(e);
+            }
+            bool pendingScan;
+            lock (_lock) pendingScan = Scanning || _pending != null;
+            if (pendingScan)
+            {
+                _touched.UnionWith(gone);
+                _touched.UnionWith(upd);
+            }
             Replace(list);
         }
 
-        public void NotifyRemoved(string fullPath)
+        private static string Full(string path)
         {
-            var list = new List<PoseEntry>(_snapshot);
-            if (list.RemoveAll(x => SamePath(x.FullPath, fullPath)) > 0) Replace(list);
-        }
-
-        public void NotifyMoved(string oldFull, string newFull)
-        {
-            var list = new List<PoseEntry>(_snapshot);
-            list.RemoveAll(x => SamePath(x.FullPath, oldFull) || SamePath(x.FullPath, newFull));
-            var e = ReadEntry(Path.GetFullPath(newFull));
-            if (e != null) list.Add(e);
-            Replace(list);
+            try { return Path.GetFullPath(path); }
+            catch (Exception) { return path; }
         }
 
         /// <summary>A folder was renamed/moved: re-read everything below it (cheap, cached headers).</summary>
@@ -212,9 +238,6 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
             return f.Replace('\\', '/').TrimStart('/');
         }
 
-        private static bool SamePath(string a, string b) =>
-            string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
-
         private Dictionary<string, PoseEntry> LoadCache()
         {
             var map = new Dictionary<string, PoseEntry>(StringComparer.OrdinalIgnoreCase);
@@ -252,7 +275,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
         {
             try
             {
-                string tmp = _cachePath + ".tmp";
+                string tmp = _cachePath + "." + Guid.NewGuid().ToString("N") + ".tmp"; // worker and main thread may both save
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(_cachePath))!);
                 using (var bw = new BinaryWriter(File.Create(tmp), Encoding.UTF8))
                 {

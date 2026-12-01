@@ -86,6 +86,20 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             _poseHistory.TrimAllTimelines(HistoryMaxEntries);
             _poseStash.LoadFromDisk();
             _characterConfig.ReloadFromDisk();
+            try
+            {
+                // Studio reuses dicKeys after a scene load: forget session keys (names are remembered)
+                KKAPI.Studio.SaveLoad.StudioSaveLoadApi.SceneLoad += (_, __) =>
+                {
+                    Filters.ClearLive();
+                    _lastAutoKey = int.MinValue;
+                    Requery();
+                };
+            }
+            catch (Exception ex)
+            {
+                SandboxServices.Log.LogWarning("PoseBrowser: scene-load hook unavailable: " + ex.Message);
+            }
         }
 
         public string PoseRoot => _dataService.PoseRootPath;
@@ -279,7 +293,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 SceneChars.Clear();
                 SceneChars.AddRange(StudioCharacterSelection.GetSceneCharacters());
                 int? before = Filters.ActiveKey;
-                Filters.PruneTo(SceneChars.Select(p => p.DicKey));
+                Filters.PruneTo(SceneChars.Select(p => (p.DicKey, StudioCharacterSelection.GetDisplayName(p.Oci))));
                 if (before != Filters.ActiveKey) Requery();
             }
             if (Filters.Mode == FilterFollowMode.Automatic && _selectedChars.Count > 0 &&

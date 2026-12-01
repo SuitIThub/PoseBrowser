@@ -33,6 +33,9 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         private int _lastClickKey = int.MinValue;
         private float _lastClickTime;
         private float _saveZoomAt = -1f;
+        private int _barN = -1, _barSel = -1, _barGSel = -1;
+        private string _barText = "";
+        private int _expandVersion;
 
         public GalleryView(PoseBrowserNextWindow w) => _w = w;
 
@@ -102,10 +105,14 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         {
             int n = C.Result.Matches.Length;
             int sel = C.SelectedPoses.Count, gsel = C.SelectedGroups.Count;
-            string text = n.ToString("N0") + (n == 1 ? " pose" : " poses");
-            if (sel > 0) text += " · " + sel + " selected";
-            if (gsel > 0) text += " · " + gsel + (gsel == 1 ? " group" : " groups");
-            Widgets.Label(new Rect(r.x, r.y, r.width - Kit.S(150), r.height), text, dim: true);
+            if (n != _barN || sel != _barSel || gsel != _barGSel)
+            {
+                _barN = n; _barSel = sel; _barGSel = gsel;
+                _barText = n.ToString("N0") + (n == 1 ? " pose" : " poses");
+                if (sel > 0) _barText += " · " + sel + " selected";
+                if (gsel > 0) _barText += " · " + gsel + (gsel == 1 ? " group" : " groups");
+            }
+            Widgets.Label(new Rect(r.x, r.y, r.width - Kit.S(150), r.height), _barText, dim: true);
             float s = r.height;
             Rect zin = new Rect(r.xMax - s, r.y, s, s);
             Rect slider = new Rect(zin.x - Kit.S(90), r.y, Kit.S(86), s);
@@ -144,7 +151,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         private void EnsureLayout(float width)
         {
             float rowH = Kit.S(C.Options.RowHeight);
-            int expandHash = _expanded.Count == 0 ? 0 : _expanded.Aggregate(17, (h, s) => h * 31 + s.GetHashCode());
+            int expandHash = _expandVersion;
             if (_layout != null && _builtVersion == C.ViewVersion && Mathf.Abs(_builtWidth - width) < 0.5f && Mathf.Approximately(_builtRowH, rowH) && _builtExpandHash == expandHash) return;
             if (_builtVersion != C.ViewVersion) RebuildTiles();
             _builtVersion = C.ViewVersion;
@@ -183,7 +190,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 }
                 _tiles.Add(new GalleryTile(i, PoseAspect(i), false));
             }
-            _expanded.RemoveWhere(g => !_groupKey.ContainsKey(g));
+            if (_expanded.RemoveWhere(g => !_groupKey.ContainsKey(g)) > 0) _expandVersion++;
         }
 
         private float PoseAspect(int i)
@@ -316,6 +323,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             if (Widgets.Clicked(chevron))
             {
                 if (!_expanded.Remove(gid)) _expanded.Add(gid);
+                _expandVersion++;
                 return;
             }
             if (Widgets.Clicked(r, 1))

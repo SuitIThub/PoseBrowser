@@ -27,6 +27,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         private void DrawWindow(int id)
         {
+            Menus.CurrentWindow = id;
             Rect all = new Rect(0, 0, _rect.width, _rect.height);
             Gfx.Rect(all, Kit.WindowBg * new Color(1, 1, 1, Kit.T.PanelAlpha), Kit.T.RadiusWindow);
             Gfx.Outline(all, Kit.Border, Kit.T.RadiusWindow, 1f);

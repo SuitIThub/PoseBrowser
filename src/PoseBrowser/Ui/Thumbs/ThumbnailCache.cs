@@ -33,6 +33,9 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         private readonly Queue<KeyValuePair<string, byte[]?>> _done = new Queue<KeyValuePair<string, byte[]?>>();
         private int _inFlight;
         private int _generation;
+        // bumped when a key is invalidated: a read already in flight for the old file must not be stored
+        private readonly Dictionary<string, int> _keyGen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        private readonly Queue<(string key, int gen)> _doneGen = new Queue<(string, int)>();
 
         public static string GroupKey(string groupId) => "group:" + groupId;
 
@@ -63,7 +66,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         public void TickMainThread(float budgetMs = 3f)
         {
             // start reads
-            while (_inFlight < MaxInFlight && _queue.Count > 0)
+            while (Volatile.Read(ref _inFlight) < MaxInFlight && _queue.Count > 0)
             {
                 string key = _queue.Dequeue();
                 if (!_wanted.Contains(key))
@@ -71,16 +74,21 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                     _queued.Remove(key);
                     continue;
                 }
-                _inFlight++;
+                Interlocked.Increment(ref _inFlight);
                 int gen = _generation;
+                int kgen = _keyGen.TryGetValue(key, out int g) ? g : 0;
                 ThreadPool.QueueUserWorkItem(_ =>
                 {
                     byte[]? bytes = ReadPng(key);
                     lock (_lock)
                     {
-                        if (gen == _generation) _done.Enqueue(new KeyValuePair<string, byte[]?>(key, bytes));
-                        _inFlight--;
+                        if (gen == _generation)
+                        {
+                            _done.Enqueue(new KeyValuePair<string, byte[]?>(key, bytes));
+                            _doneGen.Enqueue((key, kgen));
+                        }
                     }
+                    Interlocked.Decrement(ref _inFlight);
                 });
             }
             // decode within budget
@@ -88,12 +96,15 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             while (sw.Elapsed.TotalMilliseconds < budgetMs)
             {
                 KeyValuePair<string, byte[]?> item;
+                int itemGen;
                 lock (_lock)
                 {
                     if (_done.Count == 0) break;
                     item = _done.Dequeue();
+                    itemGen = _doneGen.Dequeue().gen;
                 }
                 _queued.Remove(item.Key);
+                if ((_keyGen.TryGetValue(item.Key, out int cur) ? cur : 0) != itemGen) continue; // file changed meanwhile
                 if (item.Value == null)
                 {
                     _failed.Add(item.Key);
@@ -128,6 +139,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             lock (_lock)
             {
                 _done.Clear();
+                _doneGen.Clear();
                 _generation++;
             }
         }
@@ -136,6 +148,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         private void Remove(string key)
         {
+            _keyGen[key] = (_keyGen.TryGetValue(key, out int g) ? g : 0) + 1;
             if (_loaded.TryGetValue(key, out var n))
             {
                 if (n.Tex != null) UnityEngine.Object.Destroy(n.Tex);

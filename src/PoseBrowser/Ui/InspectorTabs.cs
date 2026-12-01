@@ -165,6 +165,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             }
             _stashRect = GUI.Window(SandboxImguiWindowIds.PoseBrowser.StashUndocked, _stashRect, id =>
             {
+                Menus.CurrentWindow = SandboxImguiWindowIds.PoseBrowser.StashUndocked;
                 Rect all = new Rect(0, 0, _stashRect.width, _stashRect.height);
                 Gfx.Rect(all, Kit.WindowBg * new Color(1, 1, 1, Kit.T.PanelAlpha), Kit.T.RadiusWindow);
                 Gfx.Outline(all, Kit.Border, Kit.T.RadiusWindow, Mathf.Max(1f, Kit.S(1)));

@@ -23,16 +23,25 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
                     using var sr = new StreamReader(gz, new UTF8Encoding(false));
                     return sr.ReadToEnd();
                 }
-                catch (Exception ex) when (ex is IOException || ex is InvalidDataException)
+                catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
                 {
-                    // fall through to legacy
+                    // keep the broken file for inspection instead of overwriting it with an older legacy copy
+                    try
+                    {
+                        string bad = v2Path + ".bad";
+                        if (File.Exists(bad)) File.Delete(bad);
+                        File.Move(v2Path, bad);
+                    }
+                    catch (Exception)
+                    {
+                    }
                 }
             }
             try
             {
                 return File.Exists(legacyV1Path) ? File.ReadAllText(legacyV1Path, Encoding.UTF8) : null;
             }
-            catch (IOException)
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
             {
                 return null;
             }
