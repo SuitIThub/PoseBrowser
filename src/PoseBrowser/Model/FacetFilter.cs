@@ -28,7 +28,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
         public HashSet<string> Include = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         public HashSet<string> Exclude = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        /// <summary>Category ids whose "fits anywhere" poses are shown. Default: place + gender.</summary>
+        /// <summary>Category ids whose "fits anywhere" poses are shown (only matters for categories with
+        /// MissingMeansAny). Default: every such category.</summary>
         public HashSet<string> ShowUniversal = new HashSet<string>(StringComparer.Ordinal) { "place", "gender" };
 
         /// <summary>Library-relative folder ("/"-separated, "" = root); null = whole library.</summary>

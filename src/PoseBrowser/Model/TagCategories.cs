@@ -109,7 +109,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
             Cat("activity", "Activity", false, "Posing", "Dancing", "Combat", "Sport", "Yoga", "Bathing", "Hug", "Carrying",
                 "Walking", "Talking", "Kissing", "Sex", "Oral", "Penetration", "Masturbation", "Fingering");
             Cat("prop", "Prop", false, "Phone", "Dildo");
-            Cat("gender", "Gender", true, "Male", "Female");
+            Cat("gender", "Gender", false, "Male", "Female"); // user decision 2026-12-01: untagged ≠ both genders in the filter
             Cat(OtherId, "Other", false);
             t.Renumber();
             _ = knownTags; // unknown tags fall into "other" implicitly
@@ -119,7 +119,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
         public string Serialize()
         {
             var sb = new StringBuilder();
-            sb.Append(Header).Append("\t1\n");
+            sb.Append(Header).Append("\t2\n");
             foreach (var c in _cats)
                 sb.Append("cat\t").Append(Clean(c.Id)).Append('\t').Append(Clean(c.Name)).Append('\t')
                   .Append(c.Order.ToString(CultureInfo.InvariantCulture)).Append('\t').Append(c.MissingMeansAny ? '1' : '0').Append('\n');
@@ -132,9 +132,11 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
         {
             var t = new TagCategories();
             var tags = new List<KeyValuePair<string, string>>();
+            int version = 1;
             foreach (var raw in (tsv ?? "").Split('\n'))
             {
                 var cols = raw.TrimEnd('\r').Split('\t');
+                if (cols.Length >= 2 && cols[0] == Header) int.TryParse(cols[1], out version);
                 if (cols.Length >= 5 && cols[0] == "cat" && cols[1].Length > 0 && t.Get(cols[1]) == null)
                 {
                     int.TryParse(cols[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out int order);
@@ -145,6 +147,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
                     tags.Add(new KeyValuePair<string, string>(cols[1], cols[2]));
                 }
             }
+            // v1 files were seeded with gender = "fits anywhere"; v2 switches that off once (user decision)
+            if (version < 2 && t.Get("gender") is { } g) g.MissingMeansAny = false;
             if (t.Get(OtherId) == null) t._cats.Add(new TagCategory { Id = OtherId, Name = "Other", Order = int.MaxValue });
             t._cats.Sort((a, b) => a.Order.CompareTo(b.Order));
             t.KeepOtherLast();

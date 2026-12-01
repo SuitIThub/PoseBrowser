@@ -563,7 +563,12 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         {
             try
             {
-                if (File.Exists(CategoriesPath)) return TagCategories.Parse(File.ReadAllText(CategoriesPath));
+                if (File.Exists(CategoriesPath))
+                {
+                    var loaded = TagCategories.Parse(File.ReadAllText(CategoriesPath));
+                    WriteFile(CategoriesPath, loaded.Serialize()); // persists format upgrades (v1 → v2)
+                    return loaded;
+                }
             }
             catch (Exception ex)
             {

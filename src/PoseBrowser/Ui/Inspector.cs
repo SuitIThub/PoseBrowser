@@ -14,6 +14,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         private readonly PoseBrowserNextWindow _w;
         private readonly Dictionary<int, float> _contentH = new Dictionary<int, float>();
         private string _tagInput = "";
+        private float _viewHeight = 1000f;
         private readonly List<float> _widths = new List<float>();
         private readonly List<string> _tagScratch = new List<string>();
 
@@ -45,6 +46,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             string id = "pb_insp_" + nt;
             float ch = _contentH.TryGetValue(nt, out var h) ? h : view.height;
             float scroll = VirtualScroll.Begin(view, id, ch);
+            _viewHeight = view.height;
             float w = VirtualScroll.ContentWidth(view, ch);
             float y = -scroll;
             try

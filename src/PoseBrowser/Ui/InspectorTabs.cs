@@ -15,6 +15,24 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         private string? _itemsFor;
         private readonly PoseItemLoadOptions _loadOptions = new PoseItemLoadOptions();
 
+        // compact two-line labels per history entry (entries never change once created)
+        private readonly Dictionary<PoseBrowserHistoryEntry, (string title, string sub)> _historyLabels = new Dictionary<PoseBrowserHistoryEntry, (string, string)>();
+
+        private (string title, string sub) HistoryLabel(PoseBrowserHistoryEntry e)
+        {
+            if (_historyLabels.TryGetValue(e, out var l)) return l;
+            if (_historyLabels.Count > 4000) _historyLabels.Clear();
+            DateTime t = e.TimestampUtc.ToLocalTime();
+            string when = t.Date == DateTime.Today ? t.ToString("HH:mm:ss") : t.ToString("dd.MM. HH:mm");
+            string title = !string.IsNullOrEmpty(e.ToPoseLabel) ? e.ToPoseLabel : !string.IsNullOrEmpty(e.FromPoseLabel) ? e.FromPoseLabel : "Snapshot";
+            string sub = when;
+            if (!string.IsNullOrEmpty(e.FromPoseLabel) && !string.IsNullOrEmpty(e.ToPoseLabel) && e.FromPoseLabel != e.ToPoseLabel) sub += "  ·  from " + e.FromPoseLabel;
+            if (e.Snapshot.HasPosition || e.Snapshot.HasRotation) sub += "  ·  with position";
+            l = (title, sub);
+            _historyLabels[e] = l;
+            return l;
+        }
+
         // ================================================================ history
 
         private float DrawHistory(float w, float y)
@@ -51,17 +69,28 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 {
                     var entry = tl.Entries[i];
                     bool current = i == tl.CursorIndex;
-                    Rect row = new Rect(0, y, w, Kit.S(24));
+                    float rh = Kit.S(36);
+                    if (y + rh < 0 || y > _viewHeight)
+                    {
+                        // off screen: keep layout, skip drawing (timelines can hold hundreds of entries)
+                        y += rh + Kit.S(2);
+                        continue;
+                    }
+                    Rect row = new Rect(0, y, w, rh);
                     bool hover = Kit.Hover(row);
+                    var (title, sub) = HistoryLabel(entry);
                     if (Event.current.type == EventType.Repaint)
                     {
                         if (current) Gfx.Rect(row, Kit.Accent * new Color(1, 1, 1, 0.22f), Kit.T.RadiusChip);
                         else if (hover) Gfx.Rect(row, Kit.CardBg, Kit.T.RadiusChip);
-                        Icons.Draw(new Rect(Kit.S(4), y + Kit.S(5), Kit.S(14), Kit.S(14)), current ? "play" : "history", current ? Kit.Accent : Kit.TextDim);
-                        Gfx.Text(new Rect(Kit.S(24), y, w - Kit.S(28), row.height), Kit.Fit(entry.GetDisplayBody(), Kit.Small, w - Kit.S(28)), Kit.Small, current ? Kit.Text : Kit.Text * new Color(1, 1, 1, 0.85f));
+                        Icons.Draw(new Rect(Kit.S(6), y + (rh - Kit.S(14)) * 0.5f, Kit.S(14), Kit.S(14)), current ? "play" : "history", current ? Kit.Accent : Kit.TextDim);
+                        float tx = Kit.S(26), tw = w - Kit.S(30);
+                        Gfx.Text(new Rect(tx, y + Kit.S(2), tw, Kit.S(18)), Kit.Fit(title, Kit.Body, tw), Kit.Style(Kit.T.FontSize, current), current ? Kit.Text : Kit.Text * new Color(1, 1, 1, 0.9f));
+                        Gfx.Text(new Rect(tx, y + Kit.S(19), tw, Kit.S(15)), Kit.Fit(sub, Kit.Small, tw), Kit.Small, Kit.TextDim);
                     }
+                    if (hover) Tooltip.Set(row, entry.GetDisplayBody() + (current ? "\n(current state)" : "\nClick: restore this state"));
                     if (oci != null && Widgets.Clicked(row)) C.JumpHistory(oci, i);
-                    y += Kit.S(26);
+                    y += rh + Kit.S(2);
                 }
                 y += Kit.S(6);
             }

@@ -94,12 +94,11 @@ namespace PoseBrowser.Tests
         }
 
         [Fact]
-        public void Missing_gender_matches_both_genders()
+        public void Gender_filter_does_not_add_untagged_poses_by_default()
         {
             var idx = Library(out _);
             var r = idx.Evaluate(Inc("Standing", "Male"));
-            Assert.Equal(new[] { 4, 6 }, Sorted(r));
-            Assert.True(r.IsUniversal(6));
+            Assert.Equal(new[] { 4 }, Sorted(r));
         }
 
         [Fact]
