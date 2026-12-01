@@ -97,6 +97,9 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Capture
             }
         }
 
+        /// <summary>Generation from the data of one <c>tEXt</c> chunk (0 when it is not ours).</summary>
+        internal static int FromTextChunk(byte[] data, int len) => IsOurs(data, 0, len) ? ParseGen(data, len) : 0;
+
         // ---------------------------------------------------------------- helpers
 
         private static bool IsOurs(byte[] b, int off, int len)

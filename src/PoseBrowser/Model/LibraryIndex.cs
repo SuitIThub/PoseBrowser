@@ -23,6 +23,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
         /// <summary>Base animation (Studio group/category/no); AnimGroup = -1 when the pose data is unreadable.</summary>
         public int AnimGroup = -1, AnimCategory, AnimNo;
         public PoseFeatures? Features;
+        /// <summary>Smart-capture mark generation in the thumbnail (0 = none).</summary>
+        public int CaptureGen;
 
         /// <summary>Thumbnail aspect (w/h); 1 when unknown.</summary>
         public float Aspect => ThumbWidth > 0 && ThumbHeight > 0 ? ThumbWidth / (float)ThumbHeight : 1f;
@@ -34,7 +36,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
     {
         public const string BackupFolder = "!_AutoBackup";
         private const string CacheMagic = "PBIDX";
-        private const int CacheVersion = 3;
+        private const int CacheVersion = 4;
 
         private readonly string _root;
         private readonly string _cachePath;
@@ -235,6 +237,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
             return new PoseEntry
             {
                 Sex = h.Sex,
+                CaptureGen = h.CaptureGen,
                 AnimGroup = data != null ? data.Group : -1,
                 AnimCategory = data?.Category ?? 0,
                 AnimNo = data?.No ?? 0,
@@ -288,7 +291,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
                         Sex = br.ReadInt32(),
                         AnimGroup = br.ReadInt32(),
                         AnimCategory = br.ReadInt32(),
-                        AnimNo = br.ReadInt32()
+                        AnimNo = br.ReadInt32(),
+                        CaptureGen = br.ReadInt32()
                     };
                     if (br.ReadBoolean()) e.Features = PoseFeatures.Deserialize(br);
                     map[e.RelPath] = e;
@@ -328,6 +332,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
                         bw.Write(e.AnimGroup);
                         bw.Write(e.AnimCategory);
                         bw.Write(e.AnimNo);
+                        bw.Write(e.CaptureGen);
                         bw.Write(e.Features != null);
                         e.Features?.Serialize(bw);
                     }

@@ -11,8 +11,12 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
         private static readonly byte[] PngSig = { 137, 80, 78, 71, 13, 10, 26, 10 };
 
         /// <summary>Byte length of the PNG at the stream's position (0 when there is none). Position is restored.</summary>
-        public static long GetPngSize(Stream st)
+        public static long GetPngSize(Stream st) => GetPngSize(st, out _);
+
+        /// <summary>As <see cref="GetPngSize(Stream)"/>; the same chunk walk also picks up the smart-capture mark.</summary>
+        internal static long GetPngSize(Stream st, out int captureGen)
         {
+            captureGen = 0;
             if (st == null) return 0;
             long start = st.Position;
             try
@@ -28,6 +32,15 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
                     int len = (buf[0] << 24) | (buf[1] << 16) | (buf[2] << 8) | buf[3];
                     bool iend = buf[4] == 'I' && buf[5] == 'E' && buf[6] == 'N' && buf[7] == 'D';
                     if (len < 0 || len + 4L > st.Length - st.Position) return 0;
+                    if (buf[4] == 't' && buf[5] == 'E' && buf[6] == 'X' && buf[7] == 't' && len < 4096)
+                    {
+                        var data = new byte[len];
+                        if (st.Read(data, 0, len) != len) return 0;
+                        int g = Capture.CaptureMarker.FromTextChunk(data, len);
+                        if (g > 0) captureGen = g;
+                        st.Seek(4, SeekOrigin.Current);
+                        continue;
+                    }
                     st.Seek(len + 4, SeekOrigin.Current);
                     if (iend) return st.Position - start;
                 }
@@ -52,6 +65,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
             public int Version;
             /// <summary>Sex the pose was saved from (Studio: 0 = male, 1 = female).</summary>
             public int Sex;
+            /// <summary>Smart-capture mark generation (0 = none).</summary>
+            public int CaptureGen;
         }
 
         /// <summary>False when the file is not a readable pose file (e.g. plain PNG, corrupt).</summary>
@@ -88,7 +103,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
             info.IsPng = Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase);
             if (info.IsPng)
             {
-                long png = GetPngSize(fs);
+                long png = GetPngSize(fs, out info.CaptureGen);
                 if (png <= 0) return false;
                 var ihdr = new byte[24];
                 if (fs.Read(ihdr, 0, 24) == 24)

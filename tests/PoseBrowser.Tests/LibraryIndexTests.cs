@@ -228,6 +228,50 @@ namespace PoseBrowser.Tests
         }
 
         [Fact]
+        public void Scan_reads_capture_marker()
+        {
+            WritePose(Path.Combine(_root, "a.png"), "A", HS2SandboxPlugin.PoseBrowserNext.Model.Capture.CaptureMarker.Add(Png(64, 36), 5));
+            Scan(out var list);
+            var e = Assert.Single(list);
+            Assert.Equal(5, e.CaptureGen);
+            Assert.Equal(64, e.ThumbWidth);
+            Assert.Equal(36, e.ThumbHeight);
+            Assert.Equal("A", e.Name);
+        }
+
+        [Fact]
+        public void Cache_roundtrips_capture_gen()
+        {
+            WritePose(Path.Combine(_root, "a.png"), "A", HS2SandboxPlugin.PoseBrowserNext.Model.Capture.CaptureMarker.Add(Png(64, 36), 5));
+            Scan(out _);
+            var second = Scan(out var list);
+            Assert.Equal(0, second.LastScanHeaderReads);
+            Assert.Equal(5, Assert.Single(list).CaptureGen);
+        }
+
+        [Fact]
+        public void Renamed_file_keeps_marker()
+        {
+            string a = Path.Combine(_root, "a.png");
+            WritePose(a, "A", HS2SandboxPlugin.PoseBrowserNext.Model.Capture.CaptureMarker.Add(Png(64, 36), 5));
+            var idx = Scan(out _);
+            idx.Poll();
+            string moved = Path.Combine(_root, "dest", "b.png");
+            Directory.CreateDirectory(Path.GetDirectoryName(moved)!);
+            File.Move(a, moved);
+            idx.NotifyMoved(a, moved);
+            Assert.Equal(5, Assert.Single(idx.Snapshot).CaptureGen);
+        }
+
+        [Fact]
+        public void Dat_has_no_marker()
+        {
+            WritePose(Path.Combine(_root, "b.dat"), "Dat", null);
+            Scan(out var list);
+            Assert.Equal(0, Assert.Single(list).CaptureGen);
+        }
+
+        [Fact]
         public void Empty_or_missing_root_gives_empty_list()
         {
             var idx = new LibraryIndex(Path.Combine(_root, "nope"), _cache);
