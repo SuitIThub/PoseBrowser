@@ -34,7 +34,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Integration.Capture
         /// <summary>Called for <see cref="RestoreStep.DeleteSpawnedItems"/>.</summary>
         public Action? DeleteSpawned;
 
-        public static SceneSnapshot Take(IEnumerable<OCIChar> all, string tempDir, PoseDataService ds)
+        public static SceneSnapshot Take(IEnumerable<OCIChar> all, ICollection<OCIChar> touched, string tempDir, PoseDataService ds)
         {
             var s = new SceneSnapshot { _tempDir = tempDir };
             Directory.CreateDirectory(tempDir);
@@ -49,8 +49,11 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Integration.Capture
                     Pos = oci.oiCharInfo.changeAmount.pos,
                     Rot = oci.oiCharInfo.changeAmount.rot
                 };
-                string file = Path.Combine(tempDir, "restore_" + n++ + ".dat");
-                if (ds.SavePose(file, "restore", new byte[0], oci)) st.PoseFile = file;
+                if (touched.Contains(oci))
+                {
+                    string file = Path.Combine(tempDir, "restore_" + n++ + ".dat");
+                    if (ds.SavePose(file, "restore", new byte[0], oci)) st.PoseFile = file;
+                }
                 s._chars.Add(st);
             }
             var cam = Camera.main;

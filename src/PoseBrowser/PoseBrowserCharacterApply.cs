@@ -535,6 +535,33 @@ namespace HS2SandboxPlugin
             return null;
         }
 
+        /// <summary>Smart capture: like <see cref="TryBuildPoseCharacterAssignments"/> but more characters than poses
+        /// may be selected; succeeds when every pose gets its own character.</summary>
+        public static bool TryAssignSubset(
+            IStudioCharacterPriorityList config,
+            IList<PoseGridItem> poses,
+            IList<OCIChar> studioSelection,
+            out List<PoseOciPair>? assignments)
+        {
+            assignments = null;
+            if (poses.Count == 0 || studioSelection.Count < poses.Count) return false;
+            var planned = BuildPlannedPoseAssignments(config, poses, studioSelection);
+            if (planned.Count != poses.Count) return false;
+            var used = new HashSet<OCIChar>();
+            var list = new List<PoseOciPair>(poses.Count);
+            foreach (var p in planned)
+            {
+                if (p.Character == null || !used.Add(p.Character)) return false;
+                list.Add(new PoseOciPair(p.Pose, p.Character));
+            }
+            assignments = list;
+            return true;
+        }
+
+        /// <summary>"Male", "Female" or "any" from the pose's gender tags (used in skip reasons).</summary>
+        public static string GenderLabel(PoseGridItem pose) =>
+            GetPoseGenderTag(pose) switch { PoseGenderTag.Male => "Male", PoseGenderTag.Female => "Female", _ => "any" };
+
         private static PoseGenderTag GetPoseGenderTag(PoseGridItem pose)
         {
             bool hasMale = false;

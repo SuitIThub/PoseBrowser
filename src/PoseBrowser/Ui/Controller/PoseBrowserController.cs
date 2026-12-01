@@ -139,6 +139,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             }
             if (_saveFiltersAt > 0 && now >= _saveFiltersAt) SaveFiltersNow();
             SuggestTick(now);
+            SmartCaptureTick(now);
             if (_saveHistoryAt > 0 && now >= _saveHistoryAt)
             {
                 _saveHistoryAt = -1f;
