@@ -69,6 +69,34 @@ internal static class Program
         string? AnimOf(PoseEntry e) => anim.TryGetValue((e.AnimGroup, e.AnimCategory, e.AnimNo), out var n) ? n : null;
         Report(pop, Eff, AnimOf, dict, 0.55f, 0.75f);
 
+        if (args.Contains("-stats")) Stats(pop, Eff);
+        if (args.Contains("-flags")) Flags(root, pop, Eff);
+        int pl = Array.IndexOf(args, "-probelist");
+        if (pl >= 0 && pl + 1 < args.Length)
+        {
+            var rnd = new Random(7);
+            var list = new List<string>();
+            foreach (var (tag, n) in new[] { ("Sitting", 14), ("Lying", 14), ("Kneeling", 14), ("Standing", 8) })
+                list.AddRange(pop.Where(e => e.Sex == 1 && e.Features != null && Eff(e).Count(t => Recognizers.PostureTags.Contains(t, StringComparer.OrdinalIgnoreCase)) == 1
+                                             && Eff(e).Contains(tag, StringComparer.OrdinalIgnoreCase))
+                                 .OrderBy(_ => rnd.Next()).Take(n).Select(e => e.RelPath));
+            list.AddRange(entries.Where(e => e.Sex == 1 && e.Features != null).Select(e => (e, d: PoseData.TryReadFile(Path.Combine(root, e.RelPath), out _)))
+                .Where(x => x.d != null && !(x.d.EnableFK && x.d.ActiveFK[3])).OrderBy(_ => rnd.Next()).Take(6).Select(x => x.e.RelPath));
+            File.WriteAllLines(args[pl + 1], list);
+            Console.WriteLine($"probe list: {list.Count} poses → {args[pl + 1]}");
+        }
+        if (args.Contains("-peek"))
+        {
+            var sk = Skeleton.ForSex(1)!;
+            foreach (var e in pop.Where(e => e.Sex == 1 && Eff(e).Length > 0 && Eff(e).All(t => !t.Equals("Standing", StringComparison.OrdinalIgnoreCase)) && Eff(e).Contains("Sitting", StringComparer.OrdinalIgnoreCase)).Take(4))
+            {
+                var d = PoseData.TryReadFile(Path.Combine(root, e.RelPath), out _)!;
+                Console.WriteLine($"{e.RelPath} tags {string.Join(",", Eff(e))} anim {e.AnimGroup}/{e.AnimCategory}/{e.AnimNo} t={d.NormalizedTime} fkKeys {d.FK.Count} min {d.FK.Keys.Min()} max {d.FK.Keys.Max()}");
+                foreach (var n in new[] { "cf_J_Hips", "cf_J_Kosi01", "cf_J_LegUp00_L", "cf_J_LegLow01_L", "cf_J_Foot01_L", "cf_J_Spine01" })
+                    if (sk.TryFk(n, out int k)) Console.WriteLine($"   {n} key {k}: {(d.FK.TryGetValue(k, out var ca) ? ca.Rot.ToString() : "missing")}");
+                Console.WriteLine("   features " + string.Join(" ", e.Features!.Values.Select(v => v.ToString("0.00"))));
+            }
+        }
         if (sweep && pop.Any(e => e.Features != null)) Sweep(pop, Eff, AnimOf, dict);
 
         if (engine)
@@ -114,6 +142,45 @@ internal static class Program
                 else if (pre) pfp++;
             }
             Console.WriteLine($"  {tag,-9} shown: P {Ratio(tp, tp + fp)} R {Ratio(tp, tp + fn)} (tp {tp} fp {fp} fn {fn}) | preselected: P {Ratio(ptp, ptp + pfp)} ({ptp}/{ptp + pfp})");
+        }
+    }
+
+    // Feature percentiles (10/50/90) per pure posture class (exactly one posture tag) — guides the rules.
+    private static void Stats(List<PoseEntry> pop, Func<PoseEntry, string[]> eff)
+    {
+        string[] names = { "HipH", "Tilt", "KneeFlL", "KneeFlR", "KneeBdL", "KneeBdR", "HipBdL", "HipBdR", "HeadLow" };
+        foreach (var tag in Recognizers.PostureTags)
+        {
+            var rows = pop.Where(e => e.Features != null && eff(e).Count(t => Recognizers.PostureTags.Contains(t, StringComparer.OrdinalIgnoreCase)) == 1
+                                      && eff(e).Contains(tag, StringComparer.OrdinalIgnoreCase)).Select(e => e.Features!).ToList();
+            Console.WriteLine($"{tag} (pure, n={rows.Count})");
+            for (int f = 0; f < names.Length; f++)
+            {
+                var vals = rows.Select(r => r[f]).OrderBy(x => x).ToList();
+                if (vals.Count == 0) continue;
+                float P(double q) => vals[(int)Math.Min(vals.Count - 1, Math.Max(0, q * (vals.Count - 1)))];
+                Console.WriteLine($"   {names[f],-8} p10 {P(0.1),7:0.00}  p50 {P(0.5),7:0.00}  p90 {P(0.9),7:0.00}");
+            }
+        }
+    }
+
+    private static void Flags(string root, List<PoseEntry> pop, Func<PoseEntry, string[]> eff)
+    {
+        var combos = new Dictionary<string, (int n, List<float> kneeSit)>();
+        foreach (var e in pop)
+        {
+            var d = PoseData.TryReadFile(Path.Combine(root, e.RelPath), out _);
+            if (d == null) continue;
+            string k = $"FK={(d.EnableFK ? 1 : 0)} body={(d.ActiveFK[3] ? 1 : 0)} IK={(d.EnableIK ? 1 : 0)} ikBody/legs={(d.ActiveIK[0] ? 1 : 0)}{(d.ActiveIK[1] ? 1 : 0)}{(d.ActiveIK[2] ? 1 : 0)}";
+            if (!combos.TryGetValue(k, out var c)) combos[k] = c = (0, new List<float>());
+            c.n++;
+            if (e.Features != null && eff(e).Contains("Sitting", StringComparer.OrdinalIgnoreCase)) c.kneeSit.Add(Math.Max(e.Features[PoseFeatures.KneeBendL], e.Features[PoseFeatures.KneeBendR]));
+            combos[k] = c;
+        }
+        foreach (var kv in combos.OrderByDescending(k => k.Value.n))
+        {
+            var l = kv.Value.kneeSit.OrderBy(x => x).ToList();
+            Console.WriteLine($"  {kv.Key}: {kv.Value.n}  sitting kneeBend median {(l.Count > 0 ? l[l.Count / 2] : float.NaN):0} (n {l.Count})");
         }
     }
 

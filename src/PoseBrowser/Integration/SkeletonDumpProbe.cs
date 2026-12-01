@@ -32,14 +32,74 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Integration
             if (PoseBrowserNextConfig.SkeletonDump == null || !PoseBrowserNextConfig.SkeletonDump.Value || _busy) return;
             bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
             bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-            if (!ctrl || !shift || !Input.GetKeyDown(KeyCode.P)) return;
+            bool probe = ctrl && shift && Input.GetKeyDown(KeyCode.O);
+            if (!probe && (!ctrl || !shift || !Input.GetKeyDown(KeyCode.P))) return;
             var oci = StudioCharacterSelection.GetSelectedCharacters().FirstOrDefault();
             if (oci == null)
             {
                 SandboxServices.Log.LogWarning("PB-DUMP: select a character first");
                 return;
             }
-            StartCoroutine(Dump(oci));
+            StartCoroutine(probe ? Probe(oci) : Dump(oci));
+        }
+
+        private static readonly string[] ProbeBones =
+        {
+            "cf_J_Hips", "cf_J_LegUp00_L", "cf_J_LegUp00_R", "cf_J_LegLow01_L", "cf_J_LegLow01_R", "cf_J_Foot01_L", "cf_J_Foot01_R",
+            "cf_J_Spine02", "cf_J_Neck", "cf_J_Head", "cf_J_ArmUp00_L", "cf_J_ArmUp00_R", "cf_J_ArmLow01_L", "cf_J_ArmLow01_R", "cf_J_Hand_L", "cf_J_Hand_R"
+        };
+
+        /// <summary>Ground truth for the kinematics (Ctrl+Shift+O): applies every pose listed in pb_dump/probe_list.txt
+        /// (paths relative to UserData/studio/pose) to the selected character and writes the pose data as read by the
+        /// engine-free parser plus the resulting bone positions (root frame) to probe_hs2_{sex}.tsv.</summary>
+        private IEnumerator Probe(OCIChar oci)
+        {
+            _busy = true;
+            string dir = Path.Combine(Path.Combine(Paths.ConfigPath, "com.hs2.sandbox"), "pb_dump");
+            string listPath = Path.Combine(dir, "probe_list.txt");
+            if (!File.Exists(listPath))
+            {
+                SandboxServices.Log.LogWarning("PB-DUMP: probe_list.txt missing");
+                _busy = false;
+                yield break;
+            }
+            string poseRoot = PathEx.Combine(UserData.Path, "studio", "pose");
+            var service = new PoseDataService(poseRoot);
+            bool female = oci.oiCharInfo.sex == 1;
+            var sb = new StringBuilder("# rel\tkind\tkey|bone\tx\ty\tz  (fk = euler from file, ik = pos from file, w = world pos in root frame, f = flags)\n");
+            var map = new Dictionary<string, Transform>();
+            foreach (var t in oci.charInfo.transform.GetComponentsInChildren<Transform>(true))
+                if (!map.ContainsKey(t.name)) map[t.name] = t;
+            int done = 0;
+            foreach (var rel in File.ReadAllLines(listPath).Select(l => l.Trim()).Where(l => l.Length > 0))
+            {
+                string full = Path.Combine(poseRoot, rel.Replace('/', Path.DirectorySeparatorChar));
+                var item = File.Exists(full) ? service.TryLoadPoseItem(new System.IO.FileInfo(full)) : null;
+                var data = HS2SandboxPlugin.PoseBrowserNext.Model.Suggest.PoseData.TryReadFile(full, out var header);
+                if (item == null || data == null || header.Sex != (female ? 1 : 0)) continue;
+                bool ok;
+                try { ok = service.ApplyPose(item, oci); }
+                catch (Exception ex) { SandboxServices.Log.LogWarning("PB-DUMP probe apply failed " + rel + ": " + ex.Message); ok = false; }
+                if (!ok) continue;
+                for (int i = 0; i < 4; i++) yield return null;
+                yield return new WaitForEndOfFrame();
+                string Fl(bool b) => b ? "1" : "0";
+                sb.Append(rel).Append("\tf\t").Append(Fl(data.EnableFK)).Append(string.Concat(data.ActiveFK.Select(Fl))).Append('\t')
+                  .Append(Fl(data.EnableIK)).Append(string.Concat(data.ActiveIK.Select(Fl))).Append("\t0\t0\n");
+                foreach (var kv in data.FK) sb.Append(rel).Append("\tfk\t").Append(kv.Key).Append('\t').Append(F(kv.Value.Rot.X)).Append('\t').Append(F(kv.Value.Rot.Y)).Append('\t').Append(F(kv.Value.Rot.Z)).Append('\n');
+                foreach (var kv in data.IK) sb.Append(rel).Append("\tik\t").Append(kv.Key).Append('\t').Append(F(kv.Value.Pos.X)).Append('\t').Append(F(kv.Value.Pos.Y)).Append('\t').Append(F(kv.Value.Pos.Z)).Append('\n');
+                Transform root = oci.charInfo.transform;
+                foreach (var b in ProbeBones)
+                    if (map.TryGetValue(b, out var t))
+                    {
+                        Vector3 w = root.InverseTransformPoint(t.position);
+                        sb.Append(rel).Append("\tw\t").Append(b).Append('\t').Append(F(w.x)).Append('\t').Append(F(w.y)).Append('\t').Append(F(w.z)).Append('\n');
+                    }
+                done++;
+            }
+            File.WriteAllText(Path.Combine(dir, "probe_hs2_" + (female ? "female" : "male") + ".tsv"), sb.ToString(), new UTF8Encoding(false));
+            SandboxServices.Log.LogMessage($"PB-DUMP: probe wrote {done} poses");
+            _busy = false;
         }
 
         private IEnumerator Dump(OCIChar oci)
