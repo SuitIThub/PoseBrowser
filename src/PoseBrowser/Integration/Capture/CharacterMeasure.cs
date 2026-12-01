@@ -76,6 +76,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Integration.Capture
             {
                 Head = V(head != null ? head.position : basePos + Vector3.up * 1.5f),
                 HeadForward = V(head != null ? head.forward : body != null ? body.forward : Vector3.forward),
+                HeadUp = V(head != null ? head.up : Vector3.up),
                 Pelvis = V(pelvis != null ? pelvis.position : basePos + Vector3.up * 0.9f),
                 Weight = weight
             };

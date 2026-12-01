@@ -65,6 +65,42 @@ namespace PoseBrowser.Tests
         }
 
         [Fact]
+        public void Side_angle_keeps_focus_face_visible_in_facing_pair()
+        {
+            var figs = new List<FigureView> { Fig(new V3(-0.4f, 0, 0), new V3(1, 0, 0)), Fig(new V3(0.4f, 0, 0), new V3(-1, 0, 0)) };
+            for (int focus = 0; focus < 2; focus++)
+            {
+                var v = ViewDirection.Choose(figs, focus, 30, 15);
+                V3 facing = focus == 0 ? new V3(1, 0, 0) : new V3(-1, 0, 0);
+                Assert.True(V3.Dot(ToCamera(v), facing) >= -1e-3, $"focus {focus} seen from behind: {ToCamera(v)}");
+            }
+        }
+
+        [Fact]
+        public void Upright_looking_down_is_seen_from_the_front()
+        {
+            var f = new FigureView
+            {
+                Head = new V3(0, 1.2f, 0), Pelvis = new V3(0.05f, 0.6f, 0),
+                HeadForward = new V3(0.3f, -0.95f, 0).Normalized, HeadUp = new V3(0.95f, 0.3f, 0).Normalized, Weight = 1
+            };
+            var v = ViewDirection.Choose(new List<FigureView> { f }, 0, 0, 15);
+            Assert.True(ToCamera(v).X > 0.9f, "camera should be in front (+X): " + ToCamera(v));
+        }
+
+        [Fact]
+        public void Upright_looking_up_is_seen_from_the_front()
+        {
+            var f = new FigureView
+            {
+                Head = new V3(0, 1.5f, 0), Pelvis = new V3(0, 0.9f, 0.02f),
+                HeadForward = new V3(0, 0.95f, 0.3f).Normalized, HeadUp = new V3(0, 0.3f, -0.95f).Normalized, Weight = 1
+            };
+            var v = ViewDirection.Choose(new List<FigureView> { f }, 0, 0, 15);
+            Assert.True(ToCamera(v).Z > 0.9f, "camera should be in front (+Z): " + ToCamera(v));
+        }
+
+        [Fact]
         public void Focus_face_always_visible()
         {
             var figs = new List<FigureView>

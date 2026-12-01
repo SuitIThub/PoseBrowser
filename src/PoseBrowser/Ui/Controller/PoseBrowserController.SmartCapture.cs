@@ -41,6 +41,31 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         public static int SmartGeneration => PoseBrowserNextConfig.SmartCaptureGeneration?.Value ?? 1;
 
         private bool _smartCancel;
+        /// <summary>While a smart-capture run is active, library notifications are collected and sent once at the end
+        /// (each one reorders Items and rebuilds the view).</summary>
+        private List<string>? _deferRemoved, _deferChanged;
+
+        private void NotifyLibrary(string oldPath, string newPath)
+        {
+            bool moved = !string.Equals(oldPath, newPath, StringComparison.OrdinalIgnoreCase);
+            if (_deferChanged != null)
+            {
+                if (moved) _deferRemoved!.Add(oldPath);
+                _deferChanged.Add(newPath);
+                return;
+            }
+            if (moved) Library.NotifyMoved(oldPath, newPath);
+            else Library.NotifyChanged(newPath);
+        }
+
+        private void FlushDeferredLibraryNotes()
+        {
+            var removed = _deferRemoved;
+            var changed = _deferChanged;
+            _deferRemoved = _deferChanged = null;
+            if (changed != null && removed != null && (changed.Count > 0 || removed.Count > 0))
+                Library.NotifyBatch(removed, changed);
+        }
         private float _smartSelCheckAt;
         private int _smartSelHash;
         private object? _smartPlanResult;
@@ -135,11 +160,23 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             var groups = new List<CaptureGroupIn>();
             foreach (var g in _groupDb.GroupsById.Values)
                 groups.Add(new CaptureGroupIn { Id = g.Id, Name = g.Name ?? "", Members = GroupMembers(g.Id).ToArray(), ImageGen = GroupImageGen(g.Id) });
-            return CapturePlanner.Plan(Result.Matches, poses, groups, SmartGeneration, idx => AssignReason(idx, chars));
+            var singleByGender = new Dictionary<string, string?>(StringComparer.Ordinal);
+            return CapturePlanner.Plan(Result.Matches, poses, groups, SmartGeneration, idx => AssignReason(idx, chars, singleByGender));
         }
 
-        private string? AssignReason(IReadOnlyList<int> idx, List<OCIChar> chars)
+        /// <param name="singleCache">A single pose's answer depends only on its Male/Female tag: cached per rebuild.</param>
+        private string? AssignReason(IReadOnlyList<int> idx, List<OCIChar> chars, Dictionary<string, string?> singleCache)
         {
+            if (idx.Count == 1)
+            {
+                string label = PoseBrowserCharacterApply.GenderLabel(Items[idx[0]]);
+                if (singleCache.TryGetValue(label, out var cached)) return cached;
+                string? r = chars.Count == 0 ? "no character selected"
+                    : PoseBrowserCharacterApply.TryAssignSubset(_characterConfig, new[] { Items[idx[0]] }, chars, out _) ? null
+                    : "no matching character (" + label + ")";
+                singleCache[label] = r;
+                return r;
+            }
             var items = idx.Select(i => Items[i]).ToList();
             if (items.Count > 1)
             {
@@ -161,7 +198,14 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             if (SmartCaptureActive || _thumbCapture.IsActive) { Message("A capture is already running."); return; }
             _characterConfig.ReloadFromDisk();
             var plan = BuildSmartPlan();
-            var jobs = plan.Chosen(chosen).ToList();
+            // resolve to item references now: saving a thumbnail reorders the library, so indices go stale mid-run
+            var jobs = plan.Chosen(chosen).Select(j => new SmartJob
+            {
+                Job = j,
+                Items = j.Members.Select(i => Items[i]).ToList(),
+                Names = j.Members.Select(DisplayNameOf).ToList(),
+                Name = j.IsGroup ? GroupName(j.GroupId) : DisplayNameOf(j.PoseIndex)
+            }).ToList();
             if (jobs.Count == 0) { Message("Nothing to capture."); return; }
             var cam = Camera.main;
             if (cam == null) { Message("No camera found.", warn: true); return; }
@@ -171,29 +215,39 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             Host.StartCoroutine(SmartRun(jobs, plan.Skipped.Count, loadMainItem));
         }
 
-        private IEnumerator SmartRun(List<CaptureJob> jobs, int skipped, bool loadMainItem)
+        private sealed class SmartJob
+        {
+            public CaptureJob Job = null!;
+            public List<PoseGridItem> Items = null!;
+            public List<string> Names = null!;
+            public string Name = "";
+        }
+
+        private IEnumerator SmartRun(List<SmartJob> jobs, int skipped, bool loadMainItem)
         {
             var summary = new SmartSummary { Skipped = skipped };
             var selected = _dataService.GetSelectedCharacters().Where(c => c != null).ToList();
             var sceneChars = Studio.Studio.Instance.dicObjectCtrl.Values.OfType<OCIChar>().ToList();
             SceneSnapshot? snap = null;
-            int total = jobs.Sum(j => j.ImageCount), done = 0;
+            int total = jobs.Sum(j => j.Job.ImageCount), done = 0;
             CharacterMeasure.ClearCache();
+            _deferRemoved = new List<string>();
+            _deferChanged = new List<string>();
             try
             {
                 snap = SceneSnapshot.Take(sceneChars, selected, Path.Combine(ConfigDir, "pb_smartcapture_tmp"), _dataService);
                 snap.DeleteSpawned = CleanupCaptureItems;
                 int gen = SmartGeneration;
-                int groupNo = 0, groupCount = jobs.Count(j => j.IsGroup);
-                foreach (var job in jobs)
+                int groupNo = 0, groupCount = jobs.Count(j => j.Job.IsGroup);
+                foreach (var sj in jobs)
                 {
                     if (_smartCancel) break;
+                    var job = sj.Job;
                     if (job.IsGroup) groupNo++;
-                    var items = job.Members.Select(i => Items[i]).ToList();
+                    var items = sj.Items;
                     if (!PoseBrowserCharacterApply.TryAssignSubset(_characterConfig, items, selected, out var pairs) || pairs == null)
                     {
-                        summary.Failed += job.ImageCount;
-                        summary.Lines.Add((job.IsGroup ? GroupName(job.GroupId) : DisplayNameOf(job.PoseIndex)) + ": assignment failed");
+                        Fail(summary, sj, "assignment failed");
                         done += job.ImageCount;
                         continue;
                     }
@@ -203,27 +257,31 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                     {
                         foreach (var c in sceneChars) SceneSnapshot.SetVisible(c, jobChars.Contains(c));
                         foreach (var c in jobChars) snap.SetMono(c, false);
-                        if (job.IsGroup) ApplyGroupForCapture(job.GroupId!, items, jobChars);
-                        else _dataService.ApplyPose(items[0], jobChars[0]);
+                        if (job.IsGroup)
+                        {
+                            int applied = ApplyGroupForCapture(job.GroupId!, items, jobChars);
+                            if (applied != items.Count) err = "only " + applied + " of " + items.Count + " poses could be applied";
+                        }
+                        else if (!_dataService.ApplyPose(items[0], jobChars[0])) err = "the pose could not be applied";
                     }
                     catch (Exception ex) { err = ex.Message; }
                     if (err != null)
                     {
-                        Fail(summary, job, err);
+                        Fail(summary, sj, err);
                         done += job.ImageCount;
                         continue;
                     }
 
                     if (!job.IsGroup)
                     {
-                        SmartProgressText = Progress(done, total, DisplayNameOf(job.PoseIndex), 0, 0);
+                        SmartProgressText = Progress(done, total, sj.Name, 0, 0);
                         yield return null;
                         Sphere? extra = loadMainItem ? SpawnMainItem(items[0], jobChars[0]) : null;
                         IEnumerator wait = SmartWait();
                         while (wait.MoveNext()) yield return wait.Current;
                         if (_smartCancel) break;
                         yield return new WaitForEndOfFrame();
-                        if (Shoot(jobChars, 0, extra, gen, out var png, summary, DisplayNameOf(job.PoseIndex)))
+                        if (Shoot(jobChars, 0, extra, gen, out var png, summary, sj.Name))
                             CommitSmart(items[0], png!, summary);
                         CleanupCaptureItems();
                         done++;
@@ -231,17 +289,17 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                     }
 
                     // group: group image, then one image per member with the others mono-coloured
-                    string gName = GroupName(job.GroupId);
+                    string gName = sj.Name;
                     for (int shot = -1; shot < jobChars.Count && !_smartCancel; shot++)
                     {
-                        SmartProgressText = Progress(done, total, shot < 0 ? gName : gName + " · " + DisplayNameOf(job.Members[shot]), groupNo, groupCount);
+                        SmartProgressText = Progress(done, total, shot < 0 ? gName : gName + " · " + sj.Names[shot], groupNo, groupCount);
                         for (int k = 0; k < jobChars.Count; k++) snap.SetMono(jobChars[k], shot >= 0 && k != shot);
                         yield return null;
                         IEnumerator wait = SmartWait();
                         while (wait.MoveNext()) yield return wait.Current;
                         if (_smartCancel) break;
                         yield return new WaitForEndOfFrame();
-                        if (Shoot(jobChars, Math.Max(0, shot), null, gen, out var png, summary, shot < 0 ? gName : DisplayNameOf(job.Members[shot])))
+                        if (Shoot(jobChars, Math.Max(0, shot), null, gen, out var png, summary, shot < 0 ? gName : sj.Names[shot]))
                         {
                             if (shot < 0) WriteGroupImage(job.GroupId!, png!, summary);
                             else CommitSmart(items[shot], png!, summary);
@@ -257,6 +315,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 try { CleanupCaptureItems(); } catch (Exception) { }
                 snap?.Restore(_dataService);
                 CharacterMeasure.ClearCache();
+                FlushDeferredLibraryNotes();
                 SmartCaptureActive = false;
                 SmartCapturePaused = false;
                 SmartProgressText = "";
@@ -285,25 +344,26 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         private string GroupName(string? id) => id != null ? _groupDb.TryGetGroup(id)?.Name ?? id : "group";
 
-        private void Fail(SmartSummary s, CaptureJob job, string why)
+        private void Fail(SmartSummary s, SmartJob job, string why)
         {
-            s.Failed += job.ImageCount;
-            string name = job.IsGroup ? GroupName(job.GroupId) : DisplayNameOf(job.PoseIndex);
+            s.Failed += job.Job.ImageCount;
+            string name = job.Name;
             s.Lines.Add(name + ": " + why);
             SandboxServices.Log.LogWarning("SmartCapture: " + name + ": " + why);
         }
 
         /// <summary>Same as applying a group to exactly these characters (poses, heels rules, saved layout), without
         /// history, last-used or messages.</summary>
-        private void ApplyGroupForCapture(string groupId, List<PoseGridItem> items, List<OCIChar> chars)
+        private int ApplyGroupForCapture(string groupId, List<PoseGridItem> items, List<OCIChar> chars)
         {
-            PoseBrowserCharacterApply.ApplyPosesToSelectedCharacters(_dataService, _characterConfig, items, chars);
+            int applied = PoseBrowserCharacterApply.ApplyPosesToSelectedCharacters(_dataService, _characterConfig, items, chars);
             HeelzControlService.ApplyTagRulesForMultiApply(chars, items);
             var group = _groupDb.TryGetGroup(groupId);
             bool rel = Options.ApplyRelPositions;
             if (rel && group != null && (group.MemberRelativeOffsets.Count > 0 || group.MemberRelativeRotations.Count > 0))
                 PoseBrowserCharacterApply.ApplyGroupRelativePositions(group, _characterConfig, items, chars, PoseRoot,
                     Options.ApplyRelHeights && rel, Options.ApplyRelScales && rel);
+            return applied;
         }
 
         private Sphere? SpawnMainItem(PoseGridItem pose, OCIChar oci)

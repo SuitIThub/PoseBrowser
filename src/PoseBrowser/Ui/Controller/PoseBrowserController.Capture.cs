@@ -178,8 +178,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             }
             _thumbs?.InvalidatePath(oldPath);
             _thumbs?.InvalidatePath(item.FilePath);
-            if (!string.Equals(oldPath, item.FilePath, StringComparison.OrdinalIgnoreCase)) Library.NotifyMoved(oldPath, item.FilePath);
-            else Library.NotifyChanged(item.FilePath);
+            NotifyLibrary(oldPath, item.FilePath);
         }
 
         // ---------------------------------------------------------------- pose items (used by Items tab + capture)

@@ -8,6 +8,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Capture
     public sealed class FigureView
     {
         public V3 Head, HeadForward, Pelvis;
+        /// <summary>Head bone up axis (crown direction); used when the face points steeply up or down.</summary>
+        public V3 HeadUp;
         public float Weight = 1f;
     }
 
@@ -47,8 +49,16 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Capture
                 bool steep = h.Length < MinHorizontal;
                 if (steep)
                 {
+                    // lying (body roughly horizontal): look along pelvis→head; upright but looking steeply down/up:
+                    // the crown tilts toward the face when looking down and away from it when looking up
                     var body = f.Head - f.Pelvis;
-                    h = new V3(body.X, 0, body.Z);
+                    var flat = new V3(body.X, 0, body.Z);
+                    if (flat.Length >= 0.5f * body.Length) h = flat;
+                    else
+                    {
+                        var up = new V3(f.HeadUp.X, 0, f.HeadUp.Z) * (f.HeadForward.Y <= 0 ? 1f : -1f);
+                        h = up.Length > 0.05f ? up : flat;
+                    }
                 }
                 facing[i] = h.Normalized;
                 if (i == focus) focusSteep = steep;
@@ -83,7 +93,10 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Capture
                 }
             }
 
+            // the side offset goes to the side that keeps the focus face turned to the camera
             float camPos = bestYaw + sideAngleDeg;
+            if (facing[focus].Length > 0.5f && V3.Dot(facing[focus], Dir(bestYaw - sideAngleDeg)) > V3.Dot(facing[focus], Dir(camPos)) + 1e-4f)
+                camPos = bestYaw - sideAngleDeg;
             float viewYaw = Norm(camPos + 180f);
             return new ViewChoice(viewYaw, basePitchDeg + (focusSteep ? SteepExtraPitch : 0f), focusSteep);
         }

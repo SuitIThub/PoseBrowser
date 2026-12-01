@@ -19,6 +19,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Integration.Capture
             public bool Visible;
             public Vector3 Pos, Rot;
             public string? PoseFile;
+            public bool Touched, SimpleColour;
+            public HeelzOverride Heels;
         }
 
         private readonly List<CharState> _chars = new List<CharState>();
@@ -51,8 +53,12 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Integration.Capture
                 };
                 if (touched.Contains(oci))
                 {
+                    st.Touched = true;
+                    try { st.SimpleColour = oci.oiCharInfo.visibleSimple; } catch (Exception) { }
+                    try { if (oci.charInfo != null) st.Heels = HeelzControlService.GetOverride(oci.charInfo); } catch (Exception) { }
                     string file = Path.Combine(tempDir, "restore_" + n++ + ".dat");
                     if (ds.SavePose(file, "restore", new byte[0], oci)) st.PoseFile = file;
+                    else SandboxServices.Log.LogWarning("SmartCapture: could not save a character's pose for restoring it");
                 }
                 s._chars.Add(st);
             }
@@ -99,8 +105,20 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Integration.Capture
             switch (step)
             {
                 case RestoreStep.MonoColourOff:
-                    foreach (var o in MonoColoured.ToList()) Safe(() => PoseBrowserCharacterSimpleColor.RestoreNormal(o));
+                    // back to each character's own Studio simple-colour state (not just "off")
+                    foreach (var c in _chars)
+                        if (c.Touched || MonoColoured.Contains(c.Oci))
+                            Safe(() =>
+                            {
+                                if (c.SimpleColour) PoseBrowserCharacterSimpleColor.SetMonocolor(c.Oci, true);
+                                else PoseBrowserCharacterSimpleColor.RestoreNormal(c.Oci);
+                            });
                     MonoColoured.Clear();
+                    break;
+                case RestoreStep.RestoreHeels:
+                    foreach (var c in _chars)
+                        if (c.Touched && c.Oci.charInfo != null && HeelzControlService.GetOverride(c.Oci.charInfo) != c.Heels)
+                            Safe(() => HeelzControlService.SetOverride(c.Oci.charInfo, c.Heels));
                     break;
                 case RestoreStep.DeleteSpawnedItems:
                     DeleteSpawned?.Invoke();
