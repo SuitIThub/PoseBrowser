@@ -126,7 +126,10 @@ Layouts List/Mini). Spaltenbreiten per Ziehen, gespeichert.
   Nicht-Zugeordnete).
 - Gespeichert in neuer Datei `pose_tag_categories.tsv` (Tag → Kategorie; Kategorie-Reihenfolge, Eigenschaften).
   Die Tags selbst bleiben unverändert in `pose_tags.tsv` / Gruppen-Tags in `pose_groups.tsv`.
-- Kategorie-Eigenschaft **„fehlt = passt überall“** – an für Ort (Nutzer bestätigt:
+- **Änderung 2026-12-01 (Nutzer):** Filter sind standardmäßig exklusiv; „fehlt = passt überall“ ist für keine Kategorie
+  mehr Standard (alte Dateien werden einmalig umgestellt), bleibt aber im Kategorien-Editor einschaltbar. Neu: ein
+  Häkchen im Kategorie-Kopf wählt alle Tags der Kategorie als ODER („irgendein Ort“). Die Ort-Tag-Bereinigung entfällt.
+- (ursprünglich) Kategorie-Eigenschaft **„fehlt = passt überall“** – an für Ort (Nutzer bestätigt:
   „kein Tag heißt überall“). Geschlecht: aus (Nutzerentscheidung 2026-12-01 — ungetaggte Posen sollen beim Male/Female-Filter nicht mitkommen; im Kategorien-Editor einschaltbar).
 - Bearbeiten: Dialog „Tag-Kategorien“ im „⋯“-Menü (Tags zwischen Kategorien verschieben, Kategorien
   anlegen/umbenennen/sortieren, Eigenschaft setzen).

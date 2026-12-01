@@ -14,7 +14,6 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             l.Add(new MenuItem("Export library (ZIP)…", "upload", () => ExportBranch(C.PoseRoot)));
             l.Add(MenuItem.Sep());
             l.Add(new MenuItem("Tag categories…", "tags", ShowCategories));
-            l.Add(new MenuItem("Clean up place tags…", "wand-sparkles", ShowPlaceCleanup));
             l.Add(new MenuItem("Repair pose files…", "wrench", ShowRepair));
             l.Add(new MenuItem("Rescan library", "refresh-cw", () => { C.StartScan(); _w.FilterView.InvalidateFolders(); }));
             l.Add(MenuItem.Sep());

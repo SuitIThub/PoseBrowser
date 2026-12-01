@@ -123,7 +123,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             var cats = C.Categories;
             ScrollBody(list, "pb_cats", (w, y) =>
             {
-                Gfx.Text(new Rect(0, y, w, Kit.S(44)), "Tags of one category are OR-ed, categories are AND-ed. In a “fits anywhere” category a pose without any of its tags matches every tag of it. Right-click a tag to move it.", Wrap(), Kit.TextDim);
+                Gfx.Text(new Rect(0, y, w, Kit.S(44)), "Tags of one category are OR-ed, categories are AND-ed. Optional “fits anywhere”: a pose without any tag of that category then matches all of them. Right-click a tag to move it.", Wrap(), Kit.TextDim);
                 y += Kit.S(48);
                 var allTags = C.AllKnownTags().ToList();
                 for (int ci = 0; ci < cats.Categories.Count; ci++)
@@ -399,7 +399,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 "• Ctrl/Shift-click or the check box: select several, then use the inspector on the right.\n" +
                 "• Group cards: click to select, double-click to apply to the characters, arrow to show the poses.\n" +
                 "• Filters: click a tag = must have, right-click = must not have. Tags of one category are OR-ed, categories AND-ed.\n" +
-                "• Place tags: a pose without any place tag fits anywhere (∞ mark).\n" +
+                "• Tick a category's box to accept any tag of it (e.g. any place). Several tags of one category = OR.\n" +
                 "• Every character keeps its own filter (Auto follows the Studio selection).\n" +
                 "• Ctrl + mouse wheel over the gallery: thumbnail size.",
                 Wrap(small: false), Kit.Text);

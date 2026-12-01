@@ -56,6 +56,35 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
             Ascending = Ascending
         };
 
+        /// <summary>Select (or clear) every tag of one category: included tags of a category are OR-ed, so this
+        /// means "has any tag of this category". Including clears those tags from the exclusions.</summary>
+        public bool SetCategory(TagCategories cats, IEnumerable<string> categoryTags, bool include)
+        {
+            bool changed = false;
+            foreach (var t in categoryTags)
+            {
+                if (include)
+                {
+                    changed |= Include.Add(t);
+                    changed |= Exclude.Remove(t);
+                }
+                else
+                    changed |= Include.Remove(t);
+            }
+            return changed;
+        }
+
+        public bool IsCategoryFullyIncluded(IEnumerable<string> categoryTags)
+        {
+            bool any = false;
+            foreach (var t in categoryTags)
+            {
+                if (!Include.Contains(t)) return false;
+                any = true;
+            }
+            return any;
+        }
+
         public bool HasContentFilters => Include.Count > 0 || Exclude.Count > 0 || Search.Length > 0 || Thumbs != TriState.Any || Groups != TriState.Any;
     }
 

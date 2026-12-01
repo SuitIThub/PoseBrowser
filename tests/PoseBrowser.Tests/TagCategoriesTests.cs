@@ -21,10 +21,10 @@ namespace PoseBrowser.Tests
         }
 
         [Fact]
-        public void Only_place_missing_means_any_by_default()
+        public void No_category_is_fits_anywhere_by_default()
         {
             var c = Seeded();
-            Assert.True(c.Get("place")!.MissingMeansAny);
+            Assert.False(c.Get("place")!.MissingMeansAny);
             Assert.False(c.Get("gender")!.MissingMeansAny);
             Assert.False(c.Get("posture")!.MissingMeansAny);
             Assert.False(c.Get("other")!.MissingMeansAny);
@@ -88,12 +88,13 @@ namespace PoseBrowser.Tests
         }
     
         [Fact]
-        public void Version1_file_turns_gender_fits_anywhere_off()
+        public void Old_files_turn_fits_anywhere_off_for_place_and_gender()
         {
             string v1 = "PB_TAG_CATEGORIES\t1\ncat\tplace\tPlace\t0\t1\ncat\tgender\tGender\t1\t1\ncat\tother\tOther\t2\t0\n";
             var c = TagCategories.Parse(v1);
             Assert.False(c.Get("gender")!.MissingMeansAny);
-            Assert.True(c.Get("place")!.MissingMeansAny);
+            Assert.False(c.Get("place")!.MissingMeansAny);
+            Assert.False(TagCategories.Parse("PB_TAG_CATEGORIES\t2\ncat\tplace\tPlace\t0\t1\n").Get("place")!.MissingMeansAny);
             Assert.True(TagCategories.Parse(c.Serialize().Replace("gender\tGender\t1\t0", "gender\tGender\t1\t1")).Get("gender")!.MissingMeansAny);
         }
     }

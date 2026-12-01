@@ -161,8 +161,15 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 int active = 0;
                 foreach (var t in tags)
                     if (s.Include.Contains(t) || s.Exclude.Contains(t)) active++;
-                Widgets.Section(new Rect(Kit.S(16), y, w - Kit.S(16), Kit.S(18)), cat.Name.ToUpperInvariant() + (active > 0 ? "  · " + active : ""));
-                if (Widgets.Clicked(head))
+                Widgets.Section(new Rect(Kit.S(16), y, w - Kit.S(16) - Kit.S(24), Kit.S(18)), cat.Name.ToUpperInvariant() + (active > 0 ? "  · " + active : ""));
+                bool all = s.IsCategoryFullyIncluded(tags);
+                Rect allR = new Rect(w - Kit.S(20), y - Kit.S(1), Kit.S(20), Kit.S(20));
+                if (Widgets.IconButton(allR, all ? "square-check" : "square", all ? "Clear this category" : "Any " + cat.Name.ToLowerInvariant() + " tag (selects all of them as OR)", all))
+                {
+                    s.SetCategory(C.Categories, tags, include: !all);
+                    C.FilterChanged();
+                }
+                else if (Widgets.Clicked(head))
                 {
                     if (open) _collapsedCats.Add(cat.Id);
                     else _collapsedCats.Remove(cat.Id);

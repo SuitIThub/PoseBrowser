@@ -21,7 +21,7 @@ namespace PoseBrowser.Tests
             LastUsedTicks = i == 2 ? 5000 : 0
         };
 
-        private static FacetIndex Library(out List<FacetItem> items)
+        private static FacetIndex Library(out List<FacetItem> items, TagCategories? cats = null)
         {
             items = new List<FacetItem>
             {
@@ -33,7 +33,7 @@ namespace PoseBrowser.Tests
                 Item(5, "b/sub/stand_f.png", "Standing", "Female"),
                 Item(6, "root.png", "Standing", "Posing"),
             };
-            return new FacetIndex(items, Cats);
+            return new FacetIndex(items, cats ?? Cats);
         }
 
         private static FilterState Inc(params string[] tags)
@@ -48,7 +48,7 @@ namespace PoseBrowser.Tests
         [Fact]
         public void Or_within_category()
         {
-            var idx = Library(out _);
+            var idx = Library(out _, CatsWithAnywhere());
             var r = idx.Evaluate(Inc("Chair", "Sofa"));
             // chair + sofa + universal (no place tag): 2, 4, 5, 6
             Assert.Contains(0, r.Matches);
@@ -75,9 +75,45 @@ namespace PoseBrowser.Tests
         }
 
         [Fact]
-        public void Missing_place_tag_is_universal()
+        public void Default_place_filter_is_exclusive()
         {
             var idx = Library(out _);
+            Assert.Equal(new[] { 0 }, Sorted(idx.Evaluate(Inc("Sitting", "Chair"))));
+        }
+
+        [Fact]
+        public void Whole_category_selection_requires_any_tag_of_it()
+        {
+            var idx = Library(out _);
+            var s = Inc("Sitting");
+            Assert.True(s.SetCategory(Cats, new[] { "Chair", "Sofa", "Floor", "Bed" }, include: true));
+            Assert.Equal(new[] { 0, 1, 3 }, Sorted(idx.Evaluate(s)));
+            Assert.True(s.IsCategoryFullyIncluded(new[] { "Chair", "Sofa", "Floor", "Bed" }));
+            s.SetCategory(Cats, new[] { "Chair", "Sofa", "Floor", "Bed" }, include: false);
+            Assert.Equal(new[] { 0, 1, 2, 3 }, Sorted(idx.Evaluate(s)));
+        }
+
+        [Fact]
+        public void Whole_category_selection_clears_excludes_of_that_category()
+        {
+            var s = Inc();
+            s.Exclude.Add("Floor");
+            s.SetCategory(Cats, new[] { "Chair", "Floor" }, include: true);
+            Assert.DoesNotContain("Floor", s.Exclude);
+            Assert.Contains("Floor", s.Include);
+        }
+
+        private static TagCategories CatsWithAnywhere()
+        {
+            var c = TagCategories.Seed(new string[0]);
+            c.SetMissingMeansAny("place", true);
+            return c;
+        }
+
+        [Fact]
+        public void Missing_place_tag_is_universal_when_enabled()
+        {
+            var idx = Library(out _, CatsWithAnywhere());
             var r = idx.Evaluate(Inc("Sitting", "Chair"));
             Assert.Equal(new[] { 0, 2 }, Sorted(r));
             Assert.True(r.IsUniversal(2));
@@ -87,7 +123,7 @@ namespace PoseBrowser.Tests
         [Fact]
         public void Hide_universal_drops_them()
         {
-            var idx = Library(out _);
+            var idx = Library(out _, CatsWithAnywhere());
             var s = Inc("Sitting", "Chair");
             s.ShowUniversal.Remove("place");
             Assert.Equal(new[] { 0 }, Sorted(idx.Evaluate(s)));
@@ -104,7 +140,7 @@ namespace PoseBrowser.Tests
         [Fact]
         public void Counts_reflect_adding_tag()
         {
-            var idx = Library(out _);
+            var idx = Library(out _, CatsWithAnywhere());
             var r = idx.Evaluate(Inc("Sitting"));
             // adding Chair: chair_sit + universal any_sit
             Assert.Equal(2, r.CountIfToggled["Chair"]);

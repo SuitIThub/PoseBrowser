@@ -105,7 +105,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
                 foreach (var tag in tags) t._tagToCat[tag] = id;
             }
             Cat("posture", "Posture", false, "Standing", "Sitting", "Lying", "Kneeling", "Leaning", "Hanging");
-            Cat("place", "Place", true, "Floor", "Bed", "Sofa", "Chair", "Table", "Pole");
+            Cat("place", "Place", false, "Floor", "Bed", "Sofa", "Chair", "Table", "Pole");
             Cat("activity", "Activity", false, "Posing", "Dancing", "Combat", "Sport", "Yoga", "Bathing", "Hug", "Carrying",
                 "Walking", "Talking", "Kissing", "Sex", "Oral", "Penetration", "Masturbation", "Fingering");
             Cat("prop", "Prop", false, "Phone", "Dildo");
@@ -119,7 +119,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
         public string Serialize()
         {
             var sb = new StringBuilder();
-            sb.Append(Header).Append("\t2\n");
+            sb.Append(Header).Append("\t3\n");
             foreach (var c in _cats)
                 sb.Append("cat\t").Append(Clean(c.Id)).Append('\t').Append(Clean(c.Name)).Append('\t')
                   .Append(c.Order.ToString(CultureInfo.InvariantCulture)).Append('\t').Append(c.MissingMeansAny ? '1' : '0').Append('\n');
@@ -147,8 +147,10 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
                     tags.Add(new KeyValuePair<string, string>(cols[1], cols[2]));
                 }
             }
-            // v1 files were seeded with gender = "fits anywhere"; v2 switches that off once (user decision)
+            // Older files were seeded with "fits anywhere" for gender (v1) and place (v1, v2). User decision
+            // 2026-12-01: filters are exclusive by default — switch both off once; the editor can turn them on again.
             if (version < 2 && t.Get("gender") is { } g) g.MissingMeansAny = false;
+            if (version < 3 && t.Get("place") is { } pl) pl.MissingMeansAny = false;
             if (t.Get(OtherId) == null) t._cats.Add(new TagCategory { Id = OtherId, Name = "Other", Order = int.MaxValue });
             t._cats.Sort((a, b) => a.Order.CompareTo(b.Order));
             t.KeepOtherLast();
