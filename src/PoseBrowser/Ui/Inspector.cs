@@ -313,6 +313,9 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         // ---------------------------------------------------------------- suggestions (spec §7.2)
 
         private readonly List<string> _sugLabels = new List<string>();
+        private int _manyFor = -1, _manySel;
+        private List<KeyValuePair<string, List<Model.Suggest.Suggestion>>> _manyCommon = new List<KeyValuePair<string, List<Model.Suggest.Suggestion>>>();
+        private List<string> _manyTips = new List<string>(), _manyLabels = new List<string>();
 
         /// <summary>Suggested tags of one pose/group: left-click adds, right-click rejects (never suggested again).</summary>
         private float SuggestedChips(float w, float y, IReadOnlyList<Model.Suggest.Suggestion> list)
@@ -348,33 +351,37 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         /// <summary>Multi-selection: tags suggested for more than half of the selected poses.</summary>
         private float SuggestedForMany(float w, float y)
         {
-            if (C.Suggestions == null || C.SelectedPoses.Count < 2) return y;
-            var byTag = new Dictionary<string, List<Model.Suggest.Suggestion>>(StringComparer.OrdinalIgnoreCase);
-            foreach (int i in C.SelectedPoses)
-                foreach (var s in C.SuggestionsFor(i))
-                {
-                    if (!byTag.TryGetValue(s.Tag, out var l)) byTag[s.Tag] = l = new List<Model.Suggest.Suggestion>();
-                    l.Add(s);
-                }
-            var common = byTag.Where(kv => kv.Value.Count * 2 > C.SelectedPoses.Count).OrderByDescending(kv => kv.Value.Count).ToList();
+            if (C.Suggestions == null || !C.SuggestionsEnabled || C.SelectedPoses.Count < 2) return y;
+            int selHash = C.SelectedPoses.Count;
+            foreach (int i in C.SelectedPoses) selHash = selHash * 31 + i;
+            if (_manyFor != C.SuggestionVersion || _manySel != selHash)
+            {
+                _manyFor = C.SuggestionVersion;
+                _manySel = selHash;
+                var byTag = new Dictionary<string, List<Model.Suggest.Suggestion>>(StringComparer.OrdinalIgnoreCase);
+                foreach (int i in C.SelectedPoses)
+                    foreach (var s in C.SuggestionsFor(i))
+                    {
+                        if (!byTag.TryGetValue(s.Tag, out var l)) byTag[s.Tag] = l = new List<Model.Suggest.Suggestion>();
+                        l.Add(s);
+                    }
+                _manyCommon = byTag.Where(kv => kv.Value.Count * 2 > C.SelectedPoses.Count).OrderByDescending(kv => kv.Value.Count).ToList();
+                _manyTips = _manyCommon.Select(kv => "Suggested for " + kv.Value.Count + " of " + C.SelectedPoses.Count + " — click to add it to those").ToList();
+                _manyLabels = _manyCommon.Select(kv => kv.Key + " +").ToList();
+            }
+            var common = _manyCommon;
             if (common.Count == 0) return y;
             float chipH = Kit.S(22);
             Widgets.Section(new Rect(0, y, w, Kit.S(18)), "SUGGESTED");
             y += Kit.S(22);
             _widths.Clear();
-            _sugLabels.Clear();
-            foreach (var kv in common)
-            {
-                _sugLabels.Add(kv.Key + " +");
-                _widths.Add(Widgets.ChipWidth(kv.Key + " +", kv.Value.Count));
-            }
+            for (int i = 0; i < common.Count; i++) _widths.Add(Widgets.ChipWidth(_manyLabels[i], common[i].Value.Count));
             FlowWrap.Layout(_widths, w, chipH, Kit.S(4), _flow, out float h);
             List<Model.Suggest.Suggestion>? accept = null;
             for (int i = 0; i < common.Count && i < _flow.Count; i++)
             {
                 var rr = new Rect(_flow[i].X, y + _flow[i].Y, _flow[i].W, _flow[i].H);
-                if (Widgets.Chip(rr, _sugLabels[i], common[i].Value.Count, ChipState.Neutral,
-                        "Suggested for " + common[i].Value.Count + " of " + C.SelectedPoses.Count + " — click to add it to those") == ChipClick.Left)
+                if (Widgets.Chip(rr, _manyLabels[i], common[i].Value.Count, ChipState.Neutral, _manyTips[i]) == ChipClick.Left)
                     accept = common[i].Value;
             }
             if (accept != null) AcceptOne(accept);

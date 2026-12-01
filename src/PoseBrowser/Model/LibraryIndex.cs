@@ -34,7 +34,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
     {
         public const string BackupFolder = "!_AutoBackup";
         private const string CacheMagic = "PBIDX";
-        private const int CacheVersion = 2;
+        private const int CacheVersion = 3;
 
         private readonly string _root;
         private readonly string _cachePath;
@@ -52,6 +52,10 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
 
         /// <summary>Computes posture features from parsed pose data on the scan worker (null = none). Set before scanning.</summary>
         public Func<PoseData, int, PoseFeatures?>? FeatureExtractor { get; set; }
+
+        /// <summary>Version of the feature computation (skeleton tables, key mapping, formulas). Cached entries written with
+        /// another version are re-read. Bump <see cref="PoseFeatureExtractor.Version"/> whenever features change.</summary>
+        public int FeatureVersion { get; set; }
 
         public IReadOnlyList<PoseEntry> Snapshot => _snapshot;
 
@@ -266,7 +270,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
             {
                 if (!File.Exists(_cachePath)) return map;
                 using var br = new BinaryReader(File.OpenRead(_cachePath), Encoding.UTF8);
-                if (br.ReadString() != CacheMagic || br.ReadInt32() != CacheVersion) return map;
+                if (br.ReadString() != CacheMagic || br.ReadInt32() != CacheVersion || br.ReadInt32() != FeatureVersion) return map;
                 int n = br.ReadInt32();
                 for (int i = 0; i < n; i++)
                 {
@@ -307,6 +311,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
                 {
                     bw.Write(CacheMagic);
                     bw.Write(CacheVersion);
+                    bw.Write(FeatureVersion);
                     bw.Write(list.Count);
                     foreach (var e in list)
                     {

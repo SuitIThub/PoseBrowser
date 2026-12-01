@@ -213,6 +213,21 @@ namespace PoseBrowser.Tests
         }
 
         [Fact]
+        public void Cache_with_other_feature_version_is_reread()
+        {
+            WritePose(Path.Combine(_root, "a.png"), "A", Png(64, 64));
+            WritePose(Path.Combine(_root, "b.png"), "B", Png(64, 64));
+            var first = new LibraryIndex(_root, _cache) { FeatureVersion = 1 };
+            first.ScanAsync(CancellationToken.None).Wait();
+            var same = new LibraryIndex(_root, _cache) { FeatureVersion = 1 };
+            same.ScanAsync(CancellationToken.None).Wait();
+            Assert.Equal(0, same.LastScanHeaderReads);
+            var newer = new LibraryIndex(_root, _cache) { FeatureVersion = 2 };
+            newer.ScanAsync(CancellationToken.None).Wait();
+            Assert.Equal(2, newer.LastScanHeaderReads);
+        }
+
+        [Fact]
         public void Empty_or_missing_root_gives_empty_list()
         {
             var idx = new LibraryIndex(Path.Combine(_root, "nope"), _cache);

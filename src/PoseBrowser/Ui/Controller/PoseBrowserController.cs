@@ -190,6 +190,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             AnchorPose = anchorPath != null && _indexByPath.TryGetValue(anchorPath, out int a) ? a : -1;
             SelectedGroups.RemoveWhere(g => _groupDb.TryGetGroup(g) == null);
             RebuildFacets();
+            ClearSuggestions(); // indices changed: the old set must not be clicked
             ScheduleSuggestions();
         }
 

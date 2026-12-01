@@ -42,12 +42,35 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             _translations.Load();
 #if HS2 || AI
             Library.FeatureExtractor = PoseFeatureExtractor.Extract; // reference skeleton is HS2/AI only (KKS: no posture)
+            Library.FeatureVersion = PoseFeatureExtractor.Version;
 #endif
+            if (PoseBrowserNextConfig.SuggestionsEnabled != null)
+                PoseBrowserNextConfig.SuggestionsEnabled.SettingChanged += (_, __) =>
+                {
+                    if (!SuggestionsEnabled) ClearSuggestions();
+                    else ScheduleSuggestions();
+                };
+            if (PoseBrowserNextConfig.SuggestionsMinScore != null)
+                PoseBrowserNextConfig.SuggestionsMinScore.SettingChanged += (_, __) => ScheduleSuggestions();
             StudioAutoTranslation.TranslationsUpdated += () => _xuaUpdated = true;
         }
 
         /// <summary>Debounced: a pass starts 2 s after the last library/tag change.</summary>
-        private void ScheduleSuggestions() => _suggestDueAt = Time.realtimeSinceStartup + 2f;
+        private void ScheduleSuggestions()
+        {
+            _suggestRunner.Invalidate(); // a pass running on the old tags must not come back
+            _suggestDueAt = Time.realtimeSinceStartup + 2f;
+        }
+
+        /// <summary>Drops the current set (library order changed or suggestions turned off).</summary>
+        private void ClearSuggestions()
+        {
+            _suggestRunner.Invalidate();
+            Suggestions = null;
+            _byPose.Clear();
+            _byGroup.Clear();
+            SuggestionVersion++;
+        }
 
         private void SuggestTick(float now)
         {
@@ -141,10 +164,10 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         }
 
         public IReadOnlyList<Suggestion> SuggestionsFor(int poseIndex) =>
-            _byPose.TryGetValue(poseIndex, out var l) ? l : NoSuggestions;
+            SuggestionsEnabled && _byPose.TryGetValue(poseIndex, out var l) ? l : NoSuggestions;
 
         public IReadOnlyList<Suggestion> SuggestionsForGroup(string groupId) =>
-            _byGroup.TryGetValue(groupId, out var l) ? l : NoSuggestions;
+            SuggestionsEnabled && _byGroup.TryGetValue(groupId, out var l) ? l : NoSuggestions;
 
         /// <summary>Writes <paramref name="accept"/> (optionally under another tag name / into a category for new tags) and
         /// remembers <paramref name="rejectRest"/> as rejected. One metadata refresh for the whole batch.</summary>
@@ -162,7 +185,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                     Categories.Assign(tag, cat);
                 foreach (var s in grp)
                 {
-                    if (s.Target == SuggestTarget.Pose && s.PoseIndex >= 0 && s.PoseIndex < Items.Count)
+                    if (s.Target == SuggestTarget.Pose && s.PoseIndex >= 0 && s.PoseIndex < Items.Count &&
+                        string.Equals(Entries[s.PoseIndex].RelPath, s.Key, StringComparison.OrdinalIgnoreCase))
                         _tagDb.AddTags(Items[s.PoseIndex], new[] { tag });
                     else if (s.Target == SuggestTarget.Group && s.GroupId != null && _groupDb.TryGetGroup(s.GroupId) is PoseGroup g)
                     {

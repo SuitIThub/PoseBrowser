@@ -175,6 +175,18 @@ namespace PoseBrowser.Tests
         }
 
         [Fact]
+        public void Invalidate_discards_running_pass()
+        {
+            var runner = new SuggestionRunner(new SuggestionStore(_file), TagDictionary.Load());
+            var poses = Enumerable.Range(0, 3000).Select(i => P(i, $"f{i % 7}/p{i}.png", Stand())).ToList();
+            runner.Request(new SuggestInput { Poses = poses, Groups = new List<GroupIn>(), Translate = _ => null });
+            runner.Invalidate(); // tags/library changed while the pass runs
+            for (int i = 0; i < 300 && runner.Busy; i++) Thread.Sleep(10);
+            Assert.False(runner.Busy);
+            Assert.Null(runner.Poll());
+        }
+
+        [Fact]
         public void Stale_generation_discarded()
         {
             var runner = new SuggestionRunner(new SuggestionStore(_file), TagDictionary.Load());

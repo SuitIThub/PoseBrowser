@@ -304,6 +304,16 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Suggest
             return gen;
         }
 
+        /// <summary>Tags or the library changed: results of passes started before now are thrown away.</summary>
+        public void Invalidate()
+        {
+            lock (_lock)
+            {
+                _requested++;
+                _done = null;
+            }
+        }
+
         /// <summary>Main thread: the newest finished set, once; null when nothing new.</summary>
         public SuggestionSet? Poll()
         {
