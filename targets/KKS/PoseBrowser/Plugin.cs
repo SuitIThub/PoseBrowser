@@ -28,7 +28,6 @@ namespace HS2SandboxPlugin
         {
             HS2SandboxPlugin.PoseBrowserNext.Integration.NgwPoseButtonPatch.TryApply(new HarmonyLib.Harmony(PluginGuid + ".ngw"));
             PePoseCompatService.EnsureDetected();
-            PoseBrowserWikiRegistration.TryRegister(Logger);
 
             var gui = gameObject.AddComponent<SandboxGUI>();
             gameObject.AddComponent<HS2SandboxPlugin.PoseBrowserNext.Ui.KitPreviewWindow>();

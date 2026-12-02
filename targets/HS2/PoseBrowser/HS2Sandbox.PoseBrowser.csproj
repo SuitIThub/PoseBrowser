@@ -34,6 +34,9 @@
     </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="$(SrcRoot)PoseBrowser\Help\handbook.md;$(SrcRoot)PoseBrowser\Help\img\*.jpg">
+      <LogicalName>PoseBrowserNext.Help.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="$(SrcRoot)PoseBrowser\Model\Suggest\Data\*.tsv">
       <LogicalName>PoseBrowserNext.Suggest.%(Filename)%(Extension)</LogicalName>
     </EmbeddedResource>

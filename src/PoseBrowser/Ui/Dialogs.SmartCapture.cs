@@ -54,6 +54,14 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             if (!C.SmartPreviewActive) C.BeginSmartPreview(ScChosen(), _scMainItem); // e.g. ended while the window was hidden
             C.SmartPreviewHeartbeat();
             float rowH = Kit.T.RowH, leftW = Kit.S(380), y = body.y;
+            if (Widgets.IconButton(new Rect(body.x + leftW - rowH, body.y, rowH, rowH), "circle-help", "How Smart Capture works"))
+            {
+                C.SetCaptureScope(null, null);
+                C.EndSmartPreview(true);
+                Close();
+                _w.OpenHelp(Model.Help.HelpTopics.Capture);
+                return 0;
+            }
             Rect left = new Rect(body.x, body.y, leftW, body.height - rowH - Kit.S(10));
             Rect right = new Rect(body.x + leftW + Kit.S(16), body.y, body.width - leftW - Kit.S(16), body.height - rowH - Kit.S(10));
 

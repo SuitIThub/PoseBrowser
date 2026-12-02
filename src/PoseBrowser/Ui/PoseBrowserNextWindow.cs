@@ -21,6 +21,27 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         /// <summary>The centre column shows the tag-suggestion review instead of the gallery.</summary>
         internal bool ReviewMode;
+
+        /// <summary>The centre column shows the handbook.</summary>
+        internal bool HelpMode;
+        private HandbookView _help = null!;
+
+        /// <summary>Opens the handbook at a page (see <see cref="Model.Help.HelpTopics"/>); restores a minimized window.</summary>
+        internal void OpenHelp(string? pageId = null)
+        {
+            if (Minimized) SetMinimized(false);
+            if (!isVisible) SetVisibleFromUi(true);
+            Menus.Close();
+            _help.Open(pageId);
+            ReviewMode = false;
+            HelpMode = true;
+        }
+
+        internal void CloseHelp()
+        {
+            HelpMode = false;
+            _help.Release();
+        }
         private Inspector _inspector = null!;
         internal Dialogs Dialogs = null!;
 
@@ -50,6 +71,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             _filter = new FilterColumn(this);
             _gallery = new GalleryView(this);
             _review = new SuggestionReviewView(this);
+            _help = new HandbookView(this);
             _inspector = new Inspector(this);
             Dialogs = new Dialogs(this);
             var o = C.Options;
@@ -140,6 +162,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             {
                 SetMinimized(false);
                 ReviewMode = !ReviewMode;
+                if (ReviewMode) HelpMode = false;
             }
         }
 
@@ -265,7 +288,13 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             Rect closeR = new Rect(r.xMax - pad - icon, r.center.y - icon * 0.5f, icon, icon);
             Rect moreR = new Rect(closeR.x - Kit.S(2) - icon, closeR.y, icon, icon);
             Rect minR = new Rect(moreR.x - Kit.S(2) - icon, closeR.y, icon, icon);
+            Rect helpR = new Rect(minR.x - Kit.S(2) - icon, closeR.y, icon, icon);
             if (Widgets.IconButton(closeR, "x", "Close")) SetVisibleFromUi(false);
+            if (Widgets.IconButton(helpR, "circle-help", "Handbook", HelpMode))
+            {
+                if (HelpMode) CloseHelp();
+                else OpenHelp(Model.Help.HelpTopics.Start);
+            }
             if (Widgets.IconButton(minR, "minus", "Minimize to the floating logo")) SetMinimized(true);
             if (Widgets.IconButton(moreR, "ellipsis", "More", Menus.IsOpenFor("pb_main")))
                 Menus.Toggle("pb_main", new Vector2(moreR.x, moreR.yMax + Kit.S(4)), Dialogs.MainMenuItems(overflow: _overflowMenuItems));
@@ -275,7 +304,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             Gfx.Text(new Rect(titleR.x + Kit.S(24), r.y, Kit.S(60), h), "Poses", Kit.Title, Kit.Text);
 
             // middle: character tabs (p1), undo/redo (p2), column toggles (p3) — overflow into the menu
-            float x0 = titleR.x + Kit.S(84), x1 = minR.x - Kit.S(6);
+            float x0 = titleR.x + Kit.S(84), x1 = helpR.x - Kit.S(6);
             _headerItems.Clear();
             _headerTabKeys.Clear();
             var tabs = CharacterTabs();
@@ -434,7 +463,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 _inspector.Draw(right.R());
                 Splitter(sp.R(), 2, rightW);
             }
-            if (ReviewMode) _review.Draw(rest.R());
+            if (HelpMode) _help.Draw(rest.R());
+            else if (ReviewMode) _review.Draw(rest.R());
             else _gallery.Draw(rest.R());
         }
 

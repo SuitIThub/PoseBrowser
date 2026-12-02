@@ -23,6 +23,16 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             _viewH = y + scroll + Kit.S(6);
         }
 
+        /// <summary>"?" in the lower left corner of a dialog: closes it and opens the handbook page.</summary>
+        private bool HelpButton(Rect body, string topic)
+        {
+            float h = Kit.T.RowH;
+            if (!Widgets.IconButton(new Rect(body.x, body.yMax - h, h, h), "circle-help", "Open the handbook page")) return false;
+            Close();
+            _w.OpenHelp(topic);
+            return true;
+        }
+
         private bool CloseButton(Rect body) =>
             Widgets.Button(new Rect(body.xMax - Kit.S(96), body.yMax - Kit.T.RowH, Kit.S(96), Kit.T.RowH), "Close");
 
@@ -118,6 +128,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         private float DrawCategories(Rect body)
         {
+            if (HelpButton(body, Model.Help.HelpTopics.Tags)) return 0;
             float rowH = Kit.T.RowH;
             Rect list = new Rect(body.x, body.y, body.width, body.height - rowH - Kit.S(10));
             var cats = C.Categories;
@@ -331,6 +342,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         private float DrawSettings(Rect body)
         {
+            if (HelpButton(body, Model.Help.HelpTopics.Settings)) return 0;
             float rowH = Kit.T.RowH;
             Rect view = new Rect(body.x, body.y, body.width, body.height - rowH - Kit.S(10));
             var o = C.Options;
@@ -463,28 +475,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         // ---------------------------------------------------------------- help
 
-        public void ShowHelp()
-        {
-            if (PoseBrowserWikiRegistration.IsWikiInstalled)
-            {
-                PoseBrowserWikiRegistration.TryOpenWikiPage("Pose Browser", "Pose Browser");
-                return;
-            }
-            OpenCustom("Pose Browser", 440, 380, DrawHelp);
-        }
+        public void ShowHelp() => _w.OpenHelp(Model.Help.HelpTopics.Start);
 
-        private float DrawHelp(Rect body)
-        {
-            Gfx.Text(new Rect(body.x, body.y, body.width, body.height - Kit.T.RowH - Kit.S(10)),
-                "• Click a pose: apply it to the characters selected in Studio. Right-click: apply without selecting.\n" +
-                "• Ctrl/Shift-click or the check box: select several, then use the inspector on the right.\n" +
-                "• Group cards: click to select, double-click to apply to the characters, arrow to show the poses.\n" +
-                "• Filters: click a tag = must have, right-click = must not have. Tags of one category are OR-ed, categories AND-ed.\n" +
-                "• Tick a category's box to accept any tag of it (e.g. any place). Several tags of one category = OR.\n" +
-                "• Every character keeps its own filter (Auto follows the Studio selection).\n" +
-                "• Ctrl + mouse wheel over the gallery: thumbnail size.",
-                Wrap(small: false), Kit.Text);
-            return CloseButton(body) ? -1 : 0;
-        }
     }
 }

@@ -171,15 +171,21 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 string label = sn > 0 ? "Suggestions (" + sn.ToString("N0") + ")" : C.SuggestionsBusy ? "Suggestions…" : "Suggestions";
                 if (Widgets.Button(new Rect(0, y, w, Kit.T.RowH), label, "sparkles", _w.ReviewMode ? ButtonKind.Primary : ButtonKind.Normal,
                         tooltip: "Review suggested tags, one tag at a time (for the poses in the current view)"))
+                {
                     _w.ReviewMode = !_w.ReviewMode;
+                    if (_w.ReviewMode) _w.HelpMode = false;
+                }
                 y += Kit.T.RowH + Kit.S(8);
             }
             if (C.SmartCaptureAvailable)
             {
                 bool any = C.SmartImageCount > 0;
-                if (Widgets.Button(new Rect(0, y, w, Kit.T.RowH), C.SmartButtonLabel, "camera", ButtonKind.Normal, enabled: any && !C.SmartCaptureActive,
+                float hb = Kit.T.RowH;
+                if (Widgets.Button(new Rect(0, y, w - hb - Kit.S(4), Kit.T.RowH), C.SmartButtonLabel, "camera", ButtonKind.Normal, enabled: any && !C.SmartCaptureActive,
                         tooltip: C.SmartTooltip))
                     _w.Dialogs.ShowSmartCaptureStart();
+                if (Widgets.IconButton(new Rect(w - hb, y, hb, hb), "circle-help", "How Smart Capture works"))
+                    _w.OpenHelp(Model.Help.HelpTopics.Capture);
                 y += Kit.T.RowH + Kit.S(8);
             }
             {
