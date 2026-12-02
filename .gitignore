@@ -1,8 +1,6 @@
 # MSBuild: generated from PluginVersion constants before build
 PluginVersions.generated.props
 
-# CI: written by detect_plugin_versions.py at runtime
-.release-asset-paths.txt
 
 # Python bytecode (CI scripts under .github/scripts)
 __pycache__/
@@ -54,5 +52,5 @@ packages/
 decompiled_*
 tools/
 
-# Local clone for scripts/sync-github-wiki.ps1
-.wiki-clone/
+
+.superpowers/

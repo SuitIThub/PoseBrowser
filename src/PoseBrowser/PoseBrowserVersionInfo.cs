@@ -33,12 +33,12 @@ namespace HS2SandboxPlugin
         public const string UpdateCheckUserAgent = "AISandbox-PoseBrowser-UpdateCheck";
 #endif
 
-        public const string GitHubRepo = "SuitIThub/HS2-Sandbox";
+        public const string GitHubRepo = "SuitIThub/PoseBrowser";
         public const string VersionsJsonUrl =
-            "https://raw.githubusercontent.com/SuitIThub/HS2-Sandbox/main/versions.json";
+            "https://raw.githubusercontent.com/SuitIThub/PoseBrowser/main/versions.json";
         public const string GitHubReleasesApiUrl =
-            "https://api.github.com/repos/SuitIThub/HS2-Sandbox/releases?per_page=25";
+            "https://api.github.com/repos/SuitIThub/PoseBrowser/releases?per_page=25";
         public const string AllInOneDllAssetName = "HS2SandboxPlugin.dll";
-        public const string LatestReleasePageUrl = "https://github.com/SuitIThub/HS2-Sandbox/releases/latest";
+        public const string LatestReleasePageUrl = "https://github.com/SuitIThub/PoseBrowser/releases/latest";
     }
 }

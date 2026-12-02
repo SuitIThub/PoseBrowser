@@ -1,0 +1,40 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Restore
+        run: dotnet restore PoseBrowser.sln
+      - name: Build
+        run: dotnet build PoseBrowser.sln -c Release --no-restore
+      - name: Test
+        run: dotnet test tests/PoseBrowser.Tests -c Release --no-build
+      - name: Collect DLLs
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item targets/HS2/PoseBrowser/bin/Release/HS2Sandbox.PoseBrowser.dll out/
+          Copy-Item targets/AI/PoseBrowser/bin/Release/AISandbox.PoseBrowser.dll out/
+          Copy-Item targets/KKS/PoseBrowser/bin/Release/KKSSandbox.PoseBrowser.dll out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PoseBrowser
+          path: out/*.dll
+      - name: Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*.dll
+          generate_release_notes: true

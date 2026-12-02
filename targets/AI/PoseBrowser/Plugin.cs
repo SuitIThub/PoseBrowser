@@ -9,7 +9,7 @@ namespace HS2SandboxPlugin
     public class PoseBrowserModulePlugin : BaseUnityPlugin
     {
         public const string PluginGuid = "com.ai.sandbox.posebrowser";
-        public const string PluginName = "AI Sandbox - Pose Browser";
+        public const string PluginName = "Pose Browser (AI)";
         public const string PluginVersion = PoseBrowserVersionInfo.Version;
 
         private static Texture2D _icon = null!;
