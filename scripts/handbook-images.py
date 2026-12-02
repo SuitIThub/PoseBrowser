@@ -64,7 +64,7 @@ save(crop('hb/multi_more.png', (1450, 120, 1810, 720)), 'inspector_multi.jpg')
 
 # tabs
 save(crop('hb/tab_history.png', (1450, 100, 1810, 700)), 'history.jpg')
-save(crop('hb/tab_stash.png', (1450, 100, 1810, 330)), 'stash.jpg')
+save(crop('hb/tab_stash.png', (1450, 100, 1810, 370)), 'stash.jpg')
 save(crop('hb/tab_items.png', (1450, 100, 1810, 330)), 'items.jpg')
 save(crop('hb/tab_chars.png', (1450, 100, 1810, 420)), 'chars.jpg')
 
