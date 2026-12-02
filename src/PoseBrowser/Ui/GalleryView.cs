@@ -115,7 +115,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 if (sel > 0) _barText += " · " + sel + " selected";
                 if (gsel > 0) _barText += " · " + gsel + (gsel == 1 ? " group" : " groups");
             }
-            Widgets.Label(new Rect(r.x, r.y, r.width - Kit.S(230), r.height), _barText, dim: true);
+            float s0 = r.height;
+            Widgets.Label(new Rect(r.x, r.y, r.width - Kit.S(250) - 3 * (s0 + Kit.S(2)), r.height), _barText, dim: true);
             float s = r.height;
             Rect zin = new Rect(r.xMax - s, r.y, s, s);
             Rect slider = new Rect(zin.x - Kit.S(90), r.y, Kit.S(86), s);
@@ -129,12 +130,49 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             Rect prevR = new Rect(nextR.x - s - Kit.S(2), r.y, s, s);
             if (Widgets.IconButton(prevR, "chevron-left", "Previous pose (applies it)")) Step(-1);
             if (Widgets.IconButton(nextR, "chevron-right", "Next pose (applies it)")) Step(1);
-            if (sel + gsel > 0 && Widgets.IconButton(new Rect(prevR.x - s - Kit.S(6), r.y, s, s), "x", "Clear selection"))
-            {
-                C.SelectedPoses.Clear();
-                C.SelectedGroups.Clear();
-                C.AnchorPose = -1;
-            }
+            Rect noneR = new Rect(prevR.x - s - Kit.S(10), r.y, s, s);
+            Rect invR = new Rect(noneR.x - s - Kit.S(2), r.y, s, s);
+            Rect allR = new Rect(invR.x - s - Kit.S(2), r.y, s, s);
+            if (Widgets.IconButton(allR, "check-check", "Select all shown poses and groups")) SelectAllShown();
+            if (Widgets.IconButton(invR, "flip-horizontal-2", "Invert the selection (of what is shown)")) InvertSelection();
+            if (Widgets.IconButton(noneR, "square-dashed", "Select none", enabled: sel + gsel > 0)) SelectNone();
+        }
+
+        // ---------------------------------------------------------------- mass selection (shown single poses + group cards)
+
+        private IEnumerable<int> ShownPoses()
+        {
+            EnsureTilesCurrent();
+            return _tiles.Where(t => !t.IsGroup).Select(t => t.Key);
+        }
+
+        private void EnsureTilesCurrent()
+        {
+            if (_builtVersion != C.ViewVersion) { RebuildTiles(); _builtVersion = C.ViewVersion; _layout = null; }
+        }
+
+        internal void SelectAllShown()
+        {
+            var (p, g) = Model.SelectionOps.All(ShownPoses(), _groupIds);
+            ApplySelection(p, g);
+        }
+
+        internal void InvertSelection()
+        {
+            var (p, g) = Model.SelectionOps.Invert(ShownPoses(), _groupIds, C.SelectedPoses, C.SelectedGroups);
+            ApplySelection(p, g);
+        }
+
+        internal void SelectNone() => ApplySelection(new HashSet<int>(), new HashSet<string>());
+
+        private void ApplySelection(HashSet<int> poses, HashSet<string> groups)
+        {
+            C.SelectedPoses.Clear();
+            C.SelectedPoses.UnionWith(poses);
+            C.SelectedGroups.Clear();
+            C.SelectedGroups.UnionWith(groups);
+            C.AnchorPose = poses.Count == 1 ? poses.First() : -1;
+            _w.InspectorView.ShowSelection();
         }
 
         private void HandleZoom(Rect view)

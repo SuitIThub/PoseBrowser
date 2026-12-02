@@ -273,7 +273,12 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             y += rowH + Kit.S(4);
             int gr = Widgets.Tabs(new Rect(0, y, w, rowH), GroupNames, (int)s.Groups);
             if (gr != (int)s.Groups) { s.Groups = (TriState)gr; C.FilterChanged(); }
-            y += rowH + Kit.S(8);
+            y += rowH + Kit.S(4);
+            int favs = C.Index?.FavoriteCount ?? 0;
+            bool fo = Widgets.Toggle(new Rect(0, y, w, Kit.S(20)), "Favourites only (" + favs + ")", s.FavoritesOnly,
+                tooltip: "Only poses you marked with the star (inspector, radial menu or hotkey)");
+            if (fo != s.FavoritesOnly) { s.FavoritesOnly = fo; C.FilterChanged(); }
+            y += Kit.S(24) + Kit.S(4);
             Widgets.Section(new Rect(0, y, w, Kit.S(18)), "SORT");
             y += Kit.S(22);
             int cur = Array.IndexOf(SortModes, s.Sort);

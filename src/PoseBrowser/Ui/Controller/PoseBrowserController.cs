@@ -225,6 +225,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                     NameLower = SearchName(it),
                     Tags = tags.Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
                     HasThumb = e.IsPng && e.ThumbWidth > 0,
+                    IsFavorite = it.IsFavorite,
                     GroupId = it.GroupId,
                     LastUsedTicks = it.LastUsedUtc.Ticks,
                     ModifiedTicks = e.ModifiedTicks,

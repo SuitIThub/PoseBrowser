@@ -145,6 +145,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
             sb.Append(",\"recursive\":").Append(s.FolderRecursive ? "true" : "false");
             sb.Append(",\"thumbs\":").Append(MiniJson.Quote(s.Thumbs.ToString()));
             sb.Append(",\"groups\":").Append(MiniJson.Quote(s.Groups.ToString()));
+            sb.Append(",\"favorites\":").Append(s.FavoritesOnly ? "true" : "false");
             sb.Append(",\"sort\":").Append(MiniJson.Quote(s.Sort.ToString()));
             sb.Append(",\"ascending\":").Append(s.Ascending ? "true" : "false");
             sb.Append('}');
@@ -163,6 +164,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
                 IncludeUntagged = MiniJson.GetBool(o, "untagged"),
                 Folder = MiniJson.GetString(o, "folder"),
                 FolderRecursive = MiniJson.GetBool(o, "recursive", true),
+                FavoritesOnly = MiniJson.GetBool(o, "favorites"),
                 Ascending = MiniJson.GetBool(o, "ascending", true)
             };
             Fill(s.Include, MiniJson.GetList(o, "include"));

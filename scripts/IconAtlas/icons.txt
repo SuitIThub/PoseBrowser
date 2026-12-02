@@ -68,3 +68,6 @@ maximize-2
 footprints
 puzzle
 pin
+check-check
+flip-horizontal-2
+square-dashed

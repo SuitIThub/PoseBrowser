@@ -32,7 +32,12 @@ The gallery shows the poses of the current folder and filters, row by row, each 
 - **Ctrl + click** or the check box in the corner: add or remove a pose from the selection without applying it.
 - **Shift + click**: select everything between the last clicked pose and this one.
 - **Group cards** open with the arrow in the lower right corner; see Groups.
-- The **×** in the gallery bar clears the selection.
+
+## Selecting many
+Three buttons in the gallery bar, left of previous / next:
+- **Select all** (double check mark) — every pose and group card the gallery shows.
+- **Invert** — what is shown and selected gets deselected, the rest of the view selected; a selection hidden by the filters stays.
+- **Select none** (dashed square) — clears the selection.
 
 > Tip: the previous / next buttons and the matching hotkeys always work on what the gallery shows, in this order — set a folder and filters first, then step through.
 
@@ -49,7 +54,7 @@ The filter column decides which poses the gallery shows. Everything combines: fo
 7. **Untagged** — also show poses without any tag.
 8. **Included tag** (red) — a click includes a tag. The number on each chip tells how many poses would be left.
 9. **Excluded tag** (crossed out) — a right-click excludes a tag.
-10. **Show** — any pose / only with image / only without image; any / only groups / no groups.
+10. **Show** — any pose / only with image / only without image; any / only groups / no groups; **Favourites only** shows just the poses marked with the star (the number is how many favourites there are).
 11. **Sort** — by name, last used, changed or created; the arrow flips the direction.
 
 ## How tags combine
@@ -100,7 +105,7 @@ The Selection tab shows what you selected in the gallery: one pose, several pose
 
 ![inspector.jpg]
 1. **Preview** — the thumbnail in its real format.
-2. **Favourite and rename** — the star marks a favourite; the pencil renames the pose (display name only).
+2. **Favourite and rename** — the star marks a favourite (see *Favourites only* in Search & filters); the pencil renames the pose (display name only).
 3. **Apply** — applies the pose to the selected characters.
 4. **Tags** — × removes a tag, the field below adds one (type, Enter). Suggested tags appear under SUGGESTED.
 5. **Actions** — **Update** overwrites the pose from the scene, **Image** takes a new thumbnail (Smart Capture), **Items** opens the Items tab.

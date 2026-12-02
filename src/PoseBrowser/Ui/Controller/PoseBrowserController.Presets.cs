@@ -109,6 +109,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             cur.Exclude.Clear();
             cur.Thumbs = TriState.Any;
             cur.Groups = TriState.Any;
+            cur.FavoritesOnly = false;
             FilterChanged();
         }
     }

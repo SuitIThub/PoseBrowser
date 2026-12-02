@@ -41,6 +41,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
         public bool FolderRecursive = true;
         public TriState Thumbs;
         public TriState Groups;
+        /// <summary>Only poses marked as favourite.</summary>
+        public bool FavoritesOnly;
         public SortMode Sort = SortMode.Name;
         public bool Ascending = true;
 
@@ -56,6 +58,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
             FolderRecursive = FolderRecursive,
             Thumbs = Thumbs,
             Groups = Groups,
+            FavoritesOnly = FavoritesOnly,
             Sort = Sort,
             Ascending = Ascending
         };
@@ -100,6 +103,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
         public string NameLower = "";
         public string[] Tags = new string[0];
         public bool HasThumb;
+        public bool IsFavorite;
         public string? GroupId;
         public long LastUsedTicks, ModifiedTicks, CreatedTicks;
     }
@@ -138,7 +142,10 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
         private readonly int _words;
         private readonly Dictionary<string, ulong[]> _tagBits = new Dictionary<string, ulong[]>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, ulong[]> _catHasAny = new Dictionary<string, ulong[]>(StringComparer.Ordinal);
-        private readonly ulong[] _hasThumb, _inGroup, _untagged;
+        private readonly ulong[] _hasThumb, _inGroup, _untagged, _favorite;
+
+        /// <summary>Number of favourite poses in the library.</summary>
+        public int FavoriteCount { get; }
         private readonly Dictionary<SortMode, int[]> _order = new Dictionary<SortMode, int[]>();
         private string? _rxSource;
         private Regex? _rx;
@@ -157,9 +164,15 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
             _hasThumb = new ulong[_words];
             _inGroup = new ulong[_words];
             _untagged = new ulong[_words];
+            _favorite = new ulong[_words];
             for (int p = 0; p < items.Count; p++)
             {
                 var it = items[p];
+                if (it.IsFavorite)
+                {
+                    Set(_favorite, p);
+                    FavoriteCount++;
+                }
                 bool anyTag = false;
                 foreach (var tg in it.Tags)
                     if (!string.IsNullOrEmpty(tg)) { anyTag = true; break; }
@@ -193,6 +206,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
             // non-tag filters
             if (s.Thumbs == TriState.Only) And(baseMask, _hasThumb);
             else if (s.Thumbs == TriState.Without) AndNot(baseMask, _hasThumb);
+            if (s.FavoritesOnly) And(baseMask, _favorite);
             if (s.Groups == TriState.Only) And(baseMask, _inGroup);
             else if (s.Groups == TriState.Without) AndNot(baseMask, _inGroup);
             if (s.Folder != null) ApplyFolder(baseMask, s.Folder, s.FolderRecursive);
