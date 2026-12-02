@@ -37,4 +37,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: out/*.dll
-          generate_release_notes: true
+          name: Pose Browser ${{ github.ref_name }}
+          body_path: docs/releases/${{ github.ref_name }}.md
+          prerelease: ${{ contains(github.ref_name, '-') }}
