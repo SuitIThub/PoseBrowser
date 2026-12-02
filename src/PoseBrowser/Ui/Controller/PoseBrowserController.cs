@@ -105,6 +105,9 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         public string PoseRoot => _dataService.PoseRootPath;
 
+        /// <summary>For add-ons (InternalsVisibleTo): the pose file service (apply / save poses).</summary>
+        internal PoseDataService DataService => _dataService;
+
         public static int HistoryMaxEntries =>
             PoseBrowserConfig.HistoryMaxEntries?.Value ?? PoseBrowserHistory.DefaultMaxEntriesPerCharacter;
 
