@@ -23,6 +23,6 @@
     </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>
-    <None Include="Data\*.tsv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Data\*.tsv;Data\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

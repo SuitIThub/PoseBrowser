@@ -1,9 +1,0 @@
-{
-  "schemaVersion": 2,
-  "poseBrowser": "6.0.0",
-  "poseBrowserDownload": "https://github.com/SuitIThub/PoseBrowser/releases/download/v6.0.0/HS2Sandbox.PoseBrowser.dll",
-  "poseBrowserAi": "6.0.0",
-  "poseBrowserAiDownload": "https://github.com/SuitIThub/PoseBrowser/releases/download/v6.0.0/AISandbox.PoseBrowser.dll",
-  "poseBrowserKks": "6.0.0",
-  "poseBrowserKksDownload": "https://github.com/SuitIThub/PoseBrowser/releases/download/v6.0.0/KKSSandbox.PoseBrowser.dll"
-}

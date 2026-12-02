@@ -20,12 +20,15 @@ namespace HS2SandboxPlugin.PoseBrowserNext
         public static ConfigEntry<bool>? SmartCaptureLoadMainItem;
         public static ConfigEntry<int>? SmartCaptureGeneration;
         public static ConfigEntry<bool>? SmartCaptureEyesToCamera;
+        public static ConfigEntry<bool>? CheckForUpdates;
 
         public static void Register(ConfigFile cfg)
         {
             if (KitPreview != null) return;
             KitPreview = cfg.Bind(Section, "Debug: show kit preview", false,
                 "Shows a window with every UI widget in the three styles (for checking the look). Off for normal use.");
+            CheckForUpdates = cfg.Bind(Section, "Check for updates", true,
+                "Once per Studio start, ask GitHub (api.github.com) whether a newer Pose Browser release exists; if so, an update chip appears in the header.");
             NgwPoseButtonRedirect = cfg.Bind(Section, "NGW pose button opens PoseBrowser", true,
                 "When NextGen Workspace is installed, its Poses button in the side bar opens this Pose Browser instead of Global Search.");
             SuggestionsEnabled = cfg.Bind("Pose Browser Next / Suggestions", "Enabled", true,

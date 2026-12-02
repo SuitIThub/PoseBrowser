@@ -42,7 +42,12 @@ Needs the .NET SDK 8+. Game references come from the IllusionMods NuGet feed (`n
 
 ## Releases
 
-Pushing a tag `v*` builds all three DLLs on GitHub Actions and attaches them to a release.
+1. Set the version in `src/PoseBrowser/PoseBrowserVersionInfo.cs` (it also becomes the DLL's file version).
+2. Write the notes to `docs/releases/v<version>.md`.
+3. Push a tag `v<version>` — GitHub Actions builds all three DLLs and creates the release with those notes.
+
+Installed copies find the new release through the GitHub "latest release" API (pre-releases are skipped) and show an
+update chip in the window header.
 
 ## License
 

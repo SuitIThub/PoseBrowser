@@ -424,6 +424,17 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 y = DrawSmartCaptureSettings(w, y, rowH);
 #endif
 
+                Widgets.Section(new Rect(0, y, w, Kit.S(18)), "UPDATES");
+                y += Kit.S(22);
+                if (PoseBrowserNextConfig.CheckForUpdates is { } cu)
+                {
+                    bool v = Widgets.Toggle(new Rect(0, y, w, Kit.S(20)), "Check for updates when Studio starts", cu.Value,
+                        tooltip: "Asks GitHub once per start; a newer release shows an update chip in the header");
+                    if (v != cu.Value) cu.Value = v;
+                    y += Kit.S(24);
+                }
+                Widgets.Label(new Rect(0, y, w, Kit.S(18)), "Installed: " + PoseBrowserVersionInfo.Version, dim: true, small: true);
+                y += Kit.S(26);
                 Widgets.Section(new Rect(0, y, w, Kit.S(18)), "HOTKEYS");
                 y += Kit.S(22);
                 Gfx.Text(new Rect(0, y, w, Kit.S(34)), "Assign them in Configuration Manager → Pose Browser · Keyboard shortcuts.", Wrap(), Kit.TextDim);

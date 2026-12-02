@@ -111,6 +111,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             PoseBrowserExternalApi.ActiveInstance = C;
             _started = true;
             C.StartScan();
+            Integration.UpdateCheck.Start(this);
         }
 
         protected override void OnVisibilityChanged(bool visible)
@@ -333,13 +334,30 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             if (Widgets.IconButton(minR, "minus", "Minimize to the floating logo")) SetMinimized(true);
             if (Widgets.IconButton(moreR, "ellipsis", "More", Menus.IsOpenFor("pb_main")))
                 Menus.Toggle("pb_main", new Vector2(moreR.x, moreR.yMax + Kit.S(4)), Dialogs.MainMenuItems(overflow: _overflowMenuItems));
+            float rightEdge = helpR.x;
+            if (Integration.UpdateCheck.AvailableVersion is { } newVersion)
+            {
+                string label = "Update " + newVersion;
+                float cw = Widgets.ChipWidth(label, null) + Kit.S(18);
+                Rect chip = new Rect(helpR.x - Kit.S(6) - cw, r.center.y - Kit.S(11), cw, Kit.S(22));
+                if (Event.current.type == EventType.Repaint)
+                {
+                    Gfx.Rect(chip, Kit.Hover(chip) ? Kit.Accent : Kit.Accent * new Color(1, 1, 1, 0.85f), chip.height * 0.5f);
+                    Icons.Draw(new Rect(chip.x + Kit.S(7), chip.y + Kit.S(4), Kit.S(14), Kit.S(14)), "download", Kit.AccentText);
+                    Gfx.Text(new Rect(chip.x + Kit.S(24), chip.y, chip.width - Kit.S(28), chip.height), label, Kit.Style(Kit.T.FontSizeSmall, true, TextAnchor.MiddleLeft), Kit.AccentText);
+                }
+                if (Kit.Hover(chip))
+                    Tooltip.Set(chip, "Pose Browser " + newVersion + " is available (you have " + PoseBrowserVersionInfo.Version + ").\nClick: open the release page with the download.");
+                if (Widgets.Clicked(chip)) Application.OpenURL(Integration.UpdateCheck.ReleasePage);
+                rightEdge = chip.x;
+            }
 
             Rect titleR = new Rect(r.x + pad, r.y, Kit.S(80), h);
             Icons.Draw(new Rect(titleR.x, r.center.y - Kit.S(9), Kit.S(18), Kit.S(18)), "images", Kit.Accent);
             Gfx.Text(new Rect(titleR.x + Kit.S(24), r.y, Kit.S(60), h), "Poses", Kit.Title, Kit.Text);
 
             // middle: character tabs (p1), undo/redo (p2), column toggles (p3) — overflow into the menu
-            float x0 = titleR.x + Kit.S(84), x1 = helpR.x - Kit.S(6);
+            float x0 = titleR.x + Kit.S(84), x1 = rightEdge - Kit.S(6);
             _headerItems.Clear();
             _headerTabKeys.Clear();
             var tabs = CharacterTabs();

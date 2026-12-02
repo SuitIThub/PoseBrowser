@@ -335,6 +335,10 @@ Turn suggestions on or off, set the minimum certainty, reset rejected suggestion
 ## Smart Capture
 Side angle, look from above, margin, load main item, *Reset auto-capture marks*.
 
+## Updates
+- **Check for updates when Studio starts** — once per start the browser asks GitHub whether a newer release exists. If so, an **Update** chip with the new version appears at the top right of the window; click it to open the release page with the download.
+- The installed version is shown below the switch.
+
 # data | Data & files
 The browser never writes tags or groups into your pose files. Its own data lives in **BepInEx/config/com.hs2.sandbox/**:
 
