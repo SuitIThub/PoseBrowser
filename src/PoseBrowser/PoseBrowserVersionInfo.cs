@@ -1,9 +1,8 @@
 namespace HS2SandboxPlugin
 {
     /// <summary>
-    /// Pose Browser module version (<c>versions.json</c> keys are updated by CI after each release).
-    /// CI reads all <c>Version = "…"</c> lines in this file by index (see <c>.github/plugins.manifest.json</c>):
-    /// 0 = KKS, 1 = KK, 2 = HS2, 3 = AI (#else).
+    /// Pose Browser version per game (block picked by the game's define: KKS, KK, HS2, else AI).
+    /// The build reads these lines for the DLL's file/assembly version (see Directory.Build.props).
     /// </summary>
     public static class PoseBrowserVersionInfo
     {

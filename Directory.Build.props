@@ -14,9 +14,24 @@
     <PackageProjectUrl>$(PluginRepositoryUrl)</PackageProjectUrl>
   </PropertyGroup>
 
-  <Import
-    Project="PluginVersions.generated.props"
-    Condition="Exists('$(MSBuildThisFileDirectory)PluginVersions.generated.props')" />
+  <!-- File/assembly version = the plugin version in src/PoseBrowser/PoseBrowserVersionInfo.cs (one source of truth).
+       The block for the game is picked by the game's define (KKS, KK, HS2, else AI). -->
+  <Target Name="PoseBrowserVersionFromSource" BeforeTargets="GetAssemblyVersion;GenerateAssemblyInfo;GetAssemblyAttributes"
+          Condition="Exists('$(MSBuildThisFileDirectory)src\PoseBrowser\PoseBrowserVersionInfo.cs') And '$(MSBuildProjectName)' != 'PoseBrowser.Tests'">
+    <PropertyGroup>
+      <_PbSrc>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)src\PoseBrowser\PoseBrowserVersionInfo.cs'))</_PbSrc>
+      <_PbHead>#else</_PbHead>
+      <_PbHead Condition="$(DefineConstants.Contains(';HS2'))">#elif HS2</_PbHead>
+      <_PbHead Condition="$(DefineConstants.Contains(';KK;'))">#elif KK</_PbHead>
+      <_PbHead Condition="$(DefineConstants.Contains(';KKS'))">#if KKS</_PbHead>
+      <_PbVer>$([System.Text.RegularExpressions.Regex]::Replace($(_PbSrc), '(?s)^.*?$(_PbHead)\s+public const string Version = "([0-9.]+)".*$', '$1'))</_PbVer>
+      <Version>$(_PbVer)</Version>
+      <AssemblyVersion>$(_PbVer)</AssemblyVersion>
+      <FileVersion>$(_PbVer)</FileVersion>
+      <InformationalVersion>$(_PbVer)</InformationalVersion>
+    </PropertyGroup>
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(_PbVer)', '^[0-9]+(\.[0-9]+){1,3}$'))" Text="Could not read the Pose Browser version for $(MSBuildProjectName)." />
+  </Target>
 
   <!-- Packages shared across all game targets -->
   <ItemGroup>
