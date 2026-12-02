@@ -332,7 +332,6 @@ Settings for other plugins (Heelz, HS2PE, NextGen Workspace, translation) are on
 ## Tag suggestions
 Turn suggestions on or off, set the minimum certainty, reset rejected suggestions.
 
-![settings4.jpg]
 ## Smart Capture
 Side angle, look from above, margin, load main item, *Reset auto-capture marks*.
 
@@ -362,6 +361,13 @@ Backups of changed or deleted pose files: **UserData/studio/pose/!_AutoBackup**.
 
 # plugins | Plugins & Heelz
 The **Plugins** tab in the right column lists the plugins the Pose Browser works with. Each card shows whether the plugin was **found**, what the browser does with it, and its settings — click a card's name to open or close it.
+
+![plugins.jpg]
+1. **Heelz card** — click the name to open or close it; *found* means Heelz is installed.
+2. **Auto | On | Off** — the switch per character (see below).
+3. **Heels off for poses tagged** — the off rules.
+4. **Heels on for poses tagged** — the on rules.
+5. **Other plugins** — HS2PE, NextGen Workspace, XUnity AutoTranslator, each with its settings.
 
 ## Heelz (HS2 / AI)
 Every character in the scene has a row with its name, whether it wears shoes and heels (and the heel height), and one switch:

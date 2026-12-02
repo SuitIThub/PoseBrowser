@@ -160,7 +160,10 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 {
                     var hp = pos[hover];
                     float lw = Kit.S(180), lh = Kit.S(22);
-                    float ly = hp.Y + btn * 0.6f + lh <= Screen.height ? hp.Y + btn * 0.6f : hp.Y - btn * 0.6f - lh;
+                    // label on the outer side of the ring, so it never covers the neighbouring buttons
+                    bool above = hp.Y < lr.center.y - btn * 0.25f;
+                    float below = hp.Y + btn * 0.6f, over = hp.Y - btn * 0.6f - lh;
+                    float ly = above ? (over >= 0 ? over : below) : (below + lh <= Screen.height ? below : over);
                     var lab = new Rect(Mathf.Clamp(hp.X - lw * 0.5f, 0, Screen.width - lw), ly, lw, lh);
                     if (e.type == EventType.Repaint) Gfx.Rect(lab, Kit.PanelBg * new Color(1, 1, 1, 0.92f), Kit.S(6));
                     Widgets.Label(lab, RingLabel(hover), small: true);
