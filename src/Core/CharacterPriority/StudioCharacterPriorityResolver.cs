@@ -27,8 +27,7 @@ namespace HS2SandboxPlugin
             IList<OCIChar>? studioSelection = null)
         {
             var result = new List<StudioCharacterResolution>();
-            if (priority == null || priority.Count == 0)
-                return result;
+            priority ??= new List<StudioCharacterSlot>(); // an empty list still appends the selected characters below
 
             HashSet<OCIChar>? selectedSet = null;
             if (query.Mode == StudioCharacterOrderMode.SelectedByPriority && studioSelection != null)

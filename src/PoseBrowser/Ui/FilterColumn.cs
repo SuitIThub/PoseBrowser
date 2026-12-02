@@ -171,10 +171,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 string label = sn > 0 ? "Suggestions (" + sn.ToString("N0") + ")" : C.SuggestionsBusy ? "Suggestions…" : "Suggestions";
                 if (Widgets.Button(new Rect(0, y, w, Kit.T.RowH), label, "sparkles", _w.ReviewMode ? ButtonKind.Primary : ButtonKind.Normal,
                         tooltip: "Review suggested tags, one tag at a time (for the poses in the current view)"))
-                {
-                    _w.ReviewMode = !_w.ReviewMode;
-                    if (_w.ReviewMode) _w.HelpMode = false;
-                }
+                    _w.SetReviewMode(!_w.ReviewMode);
                 y += Kit.T.RowH + Kit.S(8);
             }
             if (C.SmartCaptureAvailable)

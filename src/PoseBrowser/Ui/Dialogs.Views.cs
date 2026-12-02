@@ -27,7 +27,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         private bool HelpButton(Rect body, string topic)
         {
             float h = Kit.T.RowH;
-            if (!Widgets.IconButton(new Rect(body.x, body.yMax - h, h, h), "circle-help", "Open the handbook page")) return false;
+            if (!Widgets.IconButton(new Rect(body.xMax - Kit.S(96) - h - Kit.S(6), body.yMax - h, h, h), "circle-help", "Open the handbook page")) return false;
             Close();
             _w.OpenHelp(topic);
             return true;

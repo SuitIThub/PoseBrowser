@@ -55,7 +55,14 @@ namespace PoseBrowser.Tests
         [Fact]
         public void Bold_is_turned_into_rich_text_and_escapes_angle_brackets()
         {
-            Assert.Equal("It has <b>three</b> columns &lt;x&gt;", Handbook.ToRich("It has **three** columns <x>"));
+            Assert.Equal("It has <b>three</b> columns ‹x›", Handbook.ToRich("It has **three** columns <x>"));
+        }
+
+        [Fact]
+        public void Single_asterisks_become_italics()
+        {
+            Assert.Equal("<i>Sitting</i> or <b>Sofa</b> and <i>F</i> / <i>M</i>", Handbook.ToRich("*Sitting* or **Sofa** and *F* / *M*"));
+            Assert.Equal("a * b", Handbook.ToRich("a * b"));
         }
 
         [Fact]

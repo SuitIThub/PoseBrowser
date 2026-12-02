@@ -70,7 +70,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             int singles = plan.Jobs.Count(j => !j.IsGroup);
             string summary = $"{plan.Images():N0} images ({singles:N0} poses" + (groups > 0 ? $", {groups} groups with {members} members" : "") + ")" +
                              (plan.Skipped.Count > 0 ? $" · {plan.Skipped.Count} skipped" : "");
-            Gfx.Text(new Rect(left.x, y, left.width, Kit.S(40)), summary, Wrap(false), Kit.Text);
+            Gfx.Text(new Rect(left.x, y, left.width - rowH - Kit.S(6), Kit.S(40)), summary, Wrap(false), Kit.Text);
             y += Kit.S(44);
             Widgets.Label(new Rect(left.x, y, left.width, Kit.S(18)), "Capture", dim: true, small: true);
             y += Kit.S(22);

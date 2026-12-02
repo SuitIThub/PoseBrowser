@@ -30,8 +30,9 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         private readonly List<Laid> _laid = new List<Laid>();
         private HelpPage? _laidPage;
-        private float _laidWidth = -1, _laidScale = -1, _laidHeight;
+        private float _laidWidth = -1, _laidScale = -1, _laidHeight, _titleH;
         private GUIStyle? _body, _head, _title, _tip;
+        private object? _stylesFor;
 
         public HandbookView(PoseBrowserNextWindow w) => _w = w;
 
@@ -44,6 +45,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("PoseBrowserNext.Help.handbook.md");
                 if (s != null)
                     using (var r = new StreamReader(s)) return Handbook.Parse(r.ReadToEnd());
+                SandboxServices.Log.LogWarning("Handbook resource PoseBrowserNext.Help.handbook.md not found");
             }
             catch (Exception ex)
             {
@@ -119,7 +121,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                         Gfx.Rect(ir, cur ? Kit.Accent * new Color(1, 1, 1, 0.85f) : Kit.CardHover, Kit.S(5));
                     Gfx.Text(new Rect(ir.x + Kit.S(8), ir.y, ir.width - Kit.S(10), ir.height), Kit.Fit(p.Title, Kit.Body, ir.width - Kit.S(10)), Kit.Body,
                         cur ? Kit.AccentText : Kit.Text);
-                    if (hover && e.type == EventType.MouseDown && e.button == 0)
+                    if (hover && e.type == EventType.MouseDown && e.button == 0 && !Menus.BlocksPointer())
                     {
                         e.Use();
                         Open(p.Id);
@@ -134,12 +136,20 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         private void EnsureStyles()
         {
-            if (_body != null && Mathf.Approximately(_laidScale, Kit.T.Scale)) return;
-            _body = new GUIStyle(Kit.Style(Kit.T.FontSize, false, TextAnchor.UpperLeft, wrap: true)) { richText = true };
-            _tip = new GUIStyle(_body);
-            _head = new GUIStyle(Kit.Style(Kit.T.FontSize + Kit.S(3), true, TextAnchor.UpperLeft, wrap: true)) { richText = true };
-            _title = new GUIStyle(Kit.Style(Kit.T.FontSizeTitle + Kit.S(6), true, TextAnchor.UpperLeft, wrap: true)) { richText = true };
+            if (_body != null && ReferenceEquals(_stylesFor, Kit.T)) return;
+            _stylesFor = Kit.T;
+            GUIStyle Make(float size, bool bold)
+            {
+                var st = new GUIStyle(Kit.Style(size, bold, TextAnchor.UpperLeft, wrap: true)) { richText = true };
+                st.normal.textColor = Kit.Text; // the shared cached styles carry whatever colour Gfx.Text used last
+                return st;
+            }
+            _body = Make(Kit.T.FontSize, false);
+            _tip = Make(Kit.T.FontSize, false);
+            _head = Make(Kit.T.FontSize + Kit.S(3), true);
+            _title = Make(Kit.T.FontSizeTitle + Kit.S(6), true);
             _laidWidth = -1;
+            _laidPage = null;
         }
 
         private float Indent => Kit.S(26);
@@ -152,7 +162,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             _laidWidth = w;
             _laidScale = Kit.T.Scale;
             _laid.Clear();
-            float y = _title!.CalcHeight(new GUIContent(page.Title), w) + Kit.S(14);
+            _titleH = _title!.CalcHeight(new GUIContent(page.Title), w);
+            float y = _titleH + Kit.S(14);
             foreach (var b in page.Blocks)
             {
                 var l = new Laid { Block = b };
@@ -193,13 +204,13 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         private void DrawPage(Rect r)
         {
             var page = _page!;
-            float w0 = r.width - VirtualScroll.BarWidth - Kit.S(6);
+            float w0 = Mathf.Max(Kit.S(120), r.width - VirtualScroll.BarWidth - Kit.S(6));
             Layout(page, w0);
             float scroll = VirtualScroll.Begin(r, ScrollId, _laidHeight);
             try
             {
                 bool repaint = Event.current.type == EventType.Repaint;
-                GUI.Label(new Rect(0, -scroll, w0, Kit.S(60)), page.Title, _title);
+                GUI.Label(new Rect(0, -scroll, w0, _titleH + Kit.S(4)), page.Title, _title);
                 foreach (var l in _laid)
                 {
                     float top = l.Y - scroll;

@@ -6,7 +6,7 @@ Open it with the **mannequin button** in Studio's left toolbar. The window remem
 ![overview.jpg]
 1. **Title** — drag the header to move the window; drag any edge or corner to resize it.
 2. **Character tabs** — the characters currently selected in Studio. The highlighted tab is the character whose filter set is shown (see Search & filters).
-3. **Window buttons** — undo / redo the last pose change, show or hide the filter and inspector columns, minimize to the floating logo, the main menu (…), close.
+3. **Window buttons** — undo / redo the last pose change, show or hide the filter and inspector columns, this handbook (?), minimize to the floating logo, the main menu (…), close.
 4. **Filter column** — search, presets, tag filters, view options and the folder tree.
 5. **Gallery bar** — number of poses in view, previous / next pose, zoom.
 6. **Gallery** — the poses in view, in their real image format. Group cards hold several poses.
@@ -57,6 +57,7 @@ The filter column decides which poses the gallery shows. Everything combines: fo
 - Different **categories** are AND-ed: (*Sitting* or *Kneeling*) and *Sofa*.
 - A category can be set to **missing tag = fits anywhere**: a pose without any tag of that category then matches every tag of it. Useful for places — a pose without a place tag fits on any furniture.
 - Excluded tags remove poses that carry them.
+- For such a category the filter column shows **Include “fits anywhere”**: turn it off to see only poses that really carry the tag. Poses that only fit because they have no tag of the category get a ∞ mark.
 
 # folders | Folders
 The folder tree at the bottom of the filter column mirrors **UserData/studio/pose**.
@@ -67,7 +68,7 @@ The folder tree at the bottom of the filter column mirrors **UserData/studio/pos
 3. **New folder** — creates a folder inside the current one.
 4. **Folder menu** (right-click a folder) — new folder inside, rename, export the folder as ZIP, delete (only when empty).
 
-Folders open and close with the small arrow. Japanese and Chinese folder names are shown translated when translation is on.
+Folders open and close with the small arrow. **Include subfolders** below the tree decides whether a folder also shows the poses of its subfolders. Japanese and Chinese folder names are shown translated when translation is on.
 
 > Tip: poses are moved or copied between folders from the inspector (More actions → Move to folder / Copy to folder).
 
@@ -83,10 +84,11 @@ Select one or more characters in Studio's workspace, then click a pose. The brow
 A single pose goes to every selected character.
 
 ## Several poses, several characters
-With several poses (or a group) selected, **Apply to characters** distributes them:
-- Poses tagged **Male** go to male characters, poses tagged **Female** to female ones, untagged poses alternate.
-- The order follows the **Chars** list (see Chars tab); characters missing from it come last.
-- With more poses than characters the first characters get the first poses.
+With several poses (or a group) selected, **Apply to characters** distributes them over the selected characters:
+- Poses tagged **Male** go to the next free male character of the **Chars** list, poses tagged **Female** to the next free female one (see Chars tab).
+- Untagged poses take the next free character — in Chars-list order, then the remaining selected characters.
+- With more characters than poses, the characters left over get the poses again, in turn.
+- Without a Chars list the selected characters are used in selection order; Male/Female-tagged poses then only follow that order. Fill the Chars list when the sex matters.
 
 ## After applying
 - **Heels**: the Heelz rules in the settings can switch heels off or on by pose tag (for example off for *Sitting*).
@@ -138,7 +140,7 @@ Some poses need props — a chair, a glass, a phone. The Items tab links Studio 
 ![items.jpg]
 - Select the pose, select the item(s) in the Studio workspace, then **Add selected workspace item(s)**.
 - Items keep their position relative to the character, optionally attached to a body part.
-- **Load** puts them back; choose whether position, rotation and scale are restored and whether the item follows the character's size.
+- **Load** puts them back; choose whether **position**, **rotation** and **scale** are restored, and **As free item** to place an item freely instead of attaching it to the body part. Positions are adjusted to the character's body height.
 - One item can be the **main item**. Smart Capture can load it for the thumbnail and remove it again afterwards.
 
 # chars | Chars: character order
@@ -146,8 +148,9 @@ When several poses are applied at once, the Chars tab decides which character ge
 
 ![chars.jpg]
 - **Load characters from the scene** adds the characters of the scene.
-- The arrows change the order, × removes a character; *F* / *M* shows the sex.
-- Male-tagged poses go to the first free male slot, female-tagged poses to the first free female slot; untagged poses alternate.
+- The arrows change the order, × removes a character; the *F* / *M* button switches the sex of a slot.
+- Male-tagged poses go to the first free male slot, female-tagged poses to the first free female slot; untagged poses take the next free character.
+- Without this list the selected characters are used in selection order.
 - **Remove characters not in the scene** cleans up the list.
 
 # tags | Tags & categories
@@ -262,7 +265,7 @@ Poses travel as ZIP packs — with their thumbnails, tags, groups, group layouts
 
 - **Export**: *Export (ZIP)* in the inspector (poses or a group), *Export folder (ZIP)* in the folder menu, or *Export library (ZIP)* in the main menu.
 - **Import**: main menu → **Import ZIP…**, pick the pack, then choose the folder it is imported into. The dialog shows what the pack contains first.
-- Packs from older Pose Browser versions (v2 – v5) can be imported.
+- Packs from older Pose Browser and Studio Sandbox versions can be imported.
 
 # translation | Japanese & Chinese names
 Many pose packs use Japanese or Chinese names. When **XUnity AutoTranslator** is installed, the browser translates these names:
@@ -288,12 +291,12 @@ At a screen edge or corner the ring folds into a half or quarter circle, so ever
 Opening the browser from the toolbar always shows the full window.
 
 # hotkeys | Hotkeys
-Every action can get a hotkey — none is set by default. Set them in the **Configuration Manager** (F1) → *Pose Browser · Keyboard shortcuts*. Hotkeys also work while the browser is minimized, but not while you type in a text field.
+Every action can get a hotkey — none is set by default. Set them in the **Configuration Manager** (F1) → *Pose Browser · Keyboard shortcuts*. Hotkeys work while the browser is open or minimized (not while you type in a text field); *Toggle Pose Browser window*, the stash and Heelz Control also work while it is closed.
 
 - **Next pose / Previous pose** — step through the view and apply.
-- **Next / Previous browse target** — select the next / previous pose without applying it.
+- **Next / Previous browse target (folder step)** — select the next / previous pose without applying it.
 - **Toggle Pose Browser window** — open or close.
-- **Toggle minimize** — window ⇄ floating logo.
+- **Toggle minimize (PB chip)** — window ⇄ floating logo.
 - **Undo / Redo pose change**.
 - **Random pose** — a random pose of the view.
 - **Toggle favourite** — for the current pose.
@@ -341,6 +344,7 @@ The browser never writes tags or groups into your pose files. Its own data lives
 - **pose_stash.json**, **pose_browser_history.v2.gz** — stash and history.
 - **pose_char_filters.json**, **pose_browser_filter_presets.json** — character filters and presets.
 - **pose_tag_suggest.tsv**, **pose_name_translations.tsv** — rejected suggestions and cached translations.
+- **pose_browser_character_config.json**, **studio_character_priority.json** — the Chars order.
 - **pose_browser_next_options.json** — window, look and layout.
 - **pose_library_index.bin** — the library index (rebuilt automatically when deleted).
 
@@ -353,4 +357,4 @@ Backups of changed or deleted pose files: **UserData/studio/pose/!_AutoBackup**.
 - **Heelz** — heels switched by pose tags; the *Heelz Control* window manages per-character overrides.
 - **HS2PE** — breast and butt physics can be stored in poses and restored with them.
 - **XUnity AutoTranslator** — translates Japanese and Chinese names (see Japanese & Chinese names).
-- **KKAPI** — provides the toolbar button and the hotkeys.
+- **KKAPI** — provides the toolbar button. Hotkeys are BepInEx shortcuts, set in the Configuration Manager.

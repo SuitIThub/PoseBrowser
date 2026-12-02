@@ -104,5 +104,3 @@ im = crop('hb/overview.png', (97, 40, 3400, 1440))
 save(mark(im, [(round(130 * 2.15) - 97, round(44 * 2.15) - 40), (round(1460 * 2.15) - 97, round(77 * 2.15) - 40),
                (round(757 * 2.15) - 97, round(259 * 2.15) - 40)], 44), 'apply.jpg', 1600)
 
-# group folder overview
-save(crop('hb/groups_folder.png', WIN), 'groups_folder.jpg')

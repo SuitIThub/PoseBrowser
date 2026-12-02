@@ -42,6 +42,13 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             HelpMode = false;
             _help.Release();
         }
+
+        /// <summary>Review mode on/off; turning it on leaves the handbook.</summary>
+        internal void SetReviewMode(bool on)
+        {
+            ReviewMode = on;
+            if (on && HelpMode) CloseHelp();
+        }
         private Inspector _inspector = null!;
         internal Dialogs Dialogs = null!;
 
@@ -88,6 +95,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             if (!visible)
             {
                 _hiddenSince = Time.realtimeSinceStartup;
+                if (HelpMode) CloseHelp();
                 if (C != null)
                 {
                     SaveRect();
@@ -123,12 +131,14 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             {
                 Thumbs.ReleaseAll();
             }
+            if (GUIUtility.keyboardControl == 0 && Down(PoseBrowserConfig.HotkeyToggleVisible)) SetVisibleFromUi(!isVisible);
             if (PoseBrowserConfig.HotkeyToggleUndockedStash is { } hk && hk.Value.MainKey != KeyCode.None && hk.Value.IsDown())
                 _inspector.ToggleFloatingStash();
         }
 
         private void OnDestroy()
         {
+            _help?.Release();
             if (_started) C.FlushSaves();
             if (PoseBrowserNextApi.Window == this) PoseBrowserNextApi.Window = null;
             if (_started && PoseBrowserExternalApi.ActiveInstance == C) PoseBrowserExternalApi.ActiveInstance = null;
@@ -161,8 +171,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             if (Down(PoseBrowserConfig.HotkeyToggleReview) && C.SuggestionsEnabled)
             {
                 SetMinimized(false);
-                ReviewMode = !ReviewMode;
-                if (ReviewMode) HelpMode = false;
+                SetReviewMode(!ReviewMode);
             }
         }
 

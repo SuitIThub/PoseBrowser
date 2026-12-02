@@ -138,25 +138,33 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Help
             return n;
         }
 
-        /// <summary>Unity rich text: escapes angle brackets, <c>**x**</c> → bold.</summary>
+        /// <summary>Unity rich text: <c>**x**</c> → bold, <c>*x*</c> → italic. Unity does not decode entities, so angle
+        /// brackets become ‹ › (they would otherwise start tags).</summary>
         public static string ToRich(string s)
         {
-            var sb = new StringBuilder((s ?? "").Replace("<", "&lt;").Replace(">", "&gt;"));
-            string r = sb.ToString();
-            var outp = new StringBuilder();
-            bool open = false;
+            string r = (s ?? "").Replace('<', '‹').Replace('>', '›');
+            var outp = new StringBuilder(r.Length + 16);
+            bool bold = false, italic = false;
             for (int i = 0; i < r.Length; i++)
             {
-                if (i + 1 < r.Length && r[i] == '*' && r[i + 1] == '*')
+                if (r[i] == '*' && i + 1 < r.Length && r[i + 1] == '*')
                 {
-                    outp.Append(open ? "</b>" : "<b>");
-                    open = !open;
+                    outp.Append(bold ? "</b>" : "<b>");
+                    bold = !bold;
                     i++;
                     continue;
                 }
+                if (r[i] == '*')
+                {
+                    bool nextWord = i + 1 < r.Length && !char.IsWhiteSpace(r[i + 1]);
+                    bool prevWord = i > 0 && !char.IsWhiteSpace(r[i - 1]);
+                    if (!italic && nextWord) { outp.Append("<i>"); italic = true; continue; }
+                    if (italic && prevWord) { outp.Append("</i>"); italic = false; continue; }
+                }
                 outp.Append(r[i]);
             }
-            if (open) outp.Append("</b>");
+            if (italic) outp.Append("</i>");
+            if (bold) outp.Append("</b>");
             return outp.ToString();
         }
     }
