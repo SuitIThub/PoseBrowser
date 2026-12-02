@@ -75,7 +75,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             y += rh + 4;
             _text = Widgets.TextField(new Rect(x, y, w, rh), "pb_preview_search", _text, "Search poses…", "search");
             y += rh + 4;
-            _tab = Widgets.Tabs(new Rect(x, y, w, rh), new[] { "Selection", "History", "Stash", "Items", "Chars" }, _tab);
+            _tab = Widgets.Tabs(new Rect(x, y, w, rh), Model.InspectorTabs.Names, _tab);
             y += rh + 10;
             Widgets.Section(new Rect(x, y, w, rh), "ACCENT");
             y += rh;

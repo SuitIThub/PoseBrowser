@@ -52,6 +52,6 @@ Console.WriteLine($"atlas {size}x{size}, {names.Length} icons");
 static string FindRepoRoot(string start)
 {
     var d = new DirectoryInfo(start);
-    while (d != null && !File.Exists(Path.Combine(d.FullName, "HS2-Sandbox.sln"))) d = d.Parent;
+    while (d != null && !File.Exists(Path.Combine(d.FullName, "PoseBrowser.sln"))) d = d.Parent;
     return d?.FullName ?? throw new Exception("repo root not found");
 }

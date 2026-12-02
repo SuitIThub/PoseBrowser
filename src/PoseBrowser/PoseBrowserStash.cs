@@ -131,6 +131,23 @@ namespace HS2SandboxPlugin
             return true;
         }
 
+        /// <summary>Keeps an existing snapshot (e.g. a history entry) in the stash.</summary>
+        public PoseBrowserStashEntry? AddSnapshot(string characterName, int dicKey, PoseCharacterSnapshot snapshot)
+        {
+            if (snapshot == null || snapshot.PoseData == null) return null;
+            var entry = new PoseBrowserStashEntry
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                UtcTicks = DateTime.UtcNow.Ticks,
+                CharacterDisplayName = characterName ?? "",
+                SourceDicKey = dicKey,
+                Snapshot = new PoseCharacterSnapshot { PoseData = snapshot.PoseData }
+            };
+            _entries.Add(entry);
+            _dirty = true;
+            return entry;
+        }
+
         public int ApplyEntryToCharacters(PoseBrowserStashEntry entry, IEnumerable<OCIChar> characters)
         {
             if (entry == null)

@@ -103,7 +103,7 @@ namespace HS2SandboxPlugin
                 "Toggle Heelz Control window",
                 new KeyboardShortcut(KeyCode.None),
                 new ConfigDescription(
-                    "Open or close the Heelz Control window. " + windowHk));
+                    "Open the Pose Browser on the Plugins tab with Heelz (press again to close it). " + windowHk));
 
             RebuildTagSetsFromConfig();
             TryPatchHeelz();
@@ -163,6 +163,20 @@ namespace HS2SandboxPlugin
             if (_heelzDetected)
                 ApplyOverrideImmediate(cha, value);
         }
+
+        /// <summary>The single Auto / On / Off switch (plugins-tab spec §4).</summary>
+        public static HS2SandboxPlugin.PoseBrowserNext.Model.Plugins.HeelzMode GetMode(ChaControl cha) =>
+            HS2SandboxPlugin.PoseBrowserNext.Model.Plugins.HeelzModes.FromState((int)GetOverride(cha), GetAutoEnabled(cha));
+
+        public static void SetMode(ChaControl cha, HS2SandboxPlugin.PoseBrowserNext.Model.Plugins.HeelzMode mode)
+        {
+            var (ov, auto) = HS2SandboxPlugin.PoseBrowserNext.Model.Plugins.HeelzModes.ToState(mode);
+            SetAutoEnabled(cha, auto);
+            SetOverride(cha, (HeelzOverride)ov);
+        }
+
+        /// <summary>Whether Heelz currently lifts this character (shoes on and heels active).</summary>
+        public static bool IsHeelsActive(OCIChar oci) => GetCharacterState(oci).HeelzActive;
 
         public static bool GetAutoEnabled(ChaControl cha)
         {

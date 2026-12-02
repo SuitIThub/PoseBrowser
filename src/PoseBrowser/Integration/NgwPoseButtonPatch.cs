@@ -15,6 +15,11 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Integration
 
         public static bool Applied { get; private set; }
 
+        public static bool IsNgwLoaded
+        {
+            get { try { return Chainloader.PluginInfos.ContainsKey(NgwGuid); } catch { return false; } }
+        }
+
         public static void TryApply(Harmony harmony)
         {
             if (Applied) return;

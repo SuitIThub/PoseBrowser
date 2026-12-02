@@ -41,6 +41,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
             N("w", W);
             N("h", H);
             N("inspectorTab", InspectorTab);
+            N("tabLayout", InspectorTabs.Layout);
             B("applyRelPositions", ApplyRelPositions);
             B("applyRelHeights", ApplyRelHeights);
             B("applyRelScales", ApplyRelScales);
@@ -77,6 +78,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
             o.W = Clamp(F("w", o.W), 300f, 10000f);
             o.H = Clamp(F("h", o.H), 240f, 10000f);
             o.InspectorTab = Math.Max(0, (int)MiniJson.GetNum(d, "inspectorTab", 0));
+            if ((int)MiniJson.GetNum(d, "tabLayout", 1) < InspectorTabs.Layout) o.InspectorTab = InspectorTabs.Migrate(o.InspectorTab);
+            if (o.InspectorTab >= InspectorTabs.Names.Length) o.InspectorTab = InspectorTabs.Selection;
             o.ApplyRelPositions = MiniJson.GetBool(d, "applyRelPositions", true);
             o.ApplyRelHeights = MiniJson.GetBool(d, "applyRelHeights", true);
             o.ApplyRelScales = MiniJson.GetBool(d, "applyRelScales");

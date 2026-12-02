@@ -39,10 +39,6 @@ namespace HS2SandboxPlugin
             HS2SandboxPlugin.PoseBrowserNext.PoseBrowserNextApi.Gui = _gui;
             _gui.RegisterWindow(SandboxWindowKeys.PoseBrowser, pbWindow, initialVisible: false);
 
-            // Heelz Control window — wired up to PoseBrowser's tag list
-            var heelzWindow = gameObject.AddComponent<HeelzControlWindow>();
-            heelzWindow.GetAllTagNames = () => pbWindow.GetAllLibraryTagNames();
-            _gui.RegisterWindow(SandboxWindowKeys.HeelzControl, heelzWindow, initialVisible: false);
 
             _icon = ToolbarIconLoader.LoadPng("pose-icon.png");
             _toolbarToggle = CustomToolbarButtons.AddLeftToolbarToggle(
@@ -55,15 +51,6 @@ namespace HS2SandboxPlugin
                 if (key == SandboxWindowKeys.PoseBrowser && _toolbarToggle != null)
                     _toolbarToggle.Value = visible;
             };
-        }
-
-        private void Update()
-        {
-            if (_gui == null) return;
-
-            var hk = HeelzControlService.HotkeyToggleHeelzControl;
-            if (hk != null && hk.Value.MainKey != KeyCode.None && hk.Value.IsDown())
-                _gui.SetHeelzControlVisible(!_gui.IsHeelzControlVisible);
         }
     }
 }

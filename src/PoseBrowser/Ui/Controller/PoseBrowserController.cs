@@ -550,12 +550,51 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             ResetHeelz(new[] { oci });
         }
 
+        /// <summary>Undo / history jump: characters on Auto go back to Heelz' default; pinned ones stay pinned.</summary>
         private static void ResetHeelz(IEnumerable<OCIChar> chars)
         {
 #if HS2 || AI
             foreach (var oci in chars)
-                if (oci?.charInfo != null) HeelzControlService.SetOverride(oci.charInfo, HeelzOverride.Default);
+                if (oci?.charInfo != null && HeelzControlService.GetAutoEnabled(oci.charInfo))
+                    HeelzControlService.SetOverride(oci.charInfo, HeelzOverride.Default);
 #endif
+        }
+
+        /// <summary>Heelz is installed (HS2/AI only) — enables the Heelz card and the radial Heelz slot.</summary>
+        public bool HeelzAvailable
+        {
+            get
+            {
+#if HS2 || AI
+                return HeelzControlService.IsHeelzDetected;
+#else
+                return false;
+#endif
+            }
+        }
+
+        /// <summary>Radial Heelz slot: if any selected character has heels active, all go Off, else all On (pinned).</summary>
+        public void ToggleHeelzSelected()
+        {
+#if HS2 || AI
+            var sel = _dataService.GetSelectedCharacters().Where(c => c?.charInfo != null).ToList();
+            if (sel.Count == 0) { Message("Select characters in Studio to switch their heels."); return; }
+            var target = HS2SandboxPlugin.PoseBrowserNext.Model.Plugins.HeelzModes.ToggleTarget(sel.Select(HeelzControlService.IsHeelsActive));
+            foreach (var oci in sel) HeelzControlService.SetMode(oci.charInfo, target);
+            Message("Heels " + (target == HS2SandboxPlugin.PoseBrowserNext.Model.Plugins.HeelzMode.On ? "on" : "off") + " for " + sel.Count + (sel.Count == 1 ? " character" : " characters") + " (pinned).");
+#endif
+        }
+
+        /// <summary>★ on a history row: keep that state in the stash.</summary>
+        public void StashHistoryEntry(string characterName, int dicKey, PoseBrowserHistoryEntry entry)
+        {
+            if (_poseStash.AddSnapshot(characterName, dicKey, entry.Snapshot) == null)
+            {
+                Message("This history entry has no pose to keep.", warn: true);
+                return;
+            }
+            _poseStash.SaveToDiskIfDirty();
+            Message("Kept in the stash.");
         }
 
         public void StashSelected()

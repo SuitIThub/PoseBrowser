@@ -37,6 +37,29 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             HelpMode = true;
         }
 
+        /// <summary>Shows the Plugins tab with one card open (restores a minimized or hidden window).</summary>
+        internal void OpenPlugins(string card)
+        {
+            if (Minimized) SetMinimized(false);
+            if (!isVisible) SetVisibleFromUi(true);
+            Menus.Close();
+            if (HelpMode) CloseHelp();
+            ReviewMode = false;
+            C.Options.RightCollapsed = false;
+            C.Options.InspectorTab = Model.InspectorTabs.Plugins;
+            _inspector.OpenCard(card);
+            C.SaveOptions();
+        }
+
+        /// <summary>Heelz hotkey: open the Heelz card, or close the browser when it is already showing.</summary>
+        internal void ToggleHeelzPanel()
+        {
+            bool showing = isVisible && !Minimized && !C.Options.RightCollapsed && C.Options.InspectorTab == Model.InspectorTabs.Plugins
+                           && _inspector.IsCardOpen(Inspector.CardHeelz);
+            if (showing) SetVisibleFromUi(false);
+            else OpenPlugins(Inspector.CardHeelz);
+        }
+
         internal void CloseHelp()
         {
             HelpMode = false;
@@ -134,6 +157,9 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             if (GUIUtility.keyboardControl == 0 && Down(PoseBrowserConfig.HotkeyToggleVisible)) SetVisibleFromUi(!isVisible);
             if (PoseBrowserConfig.HotkeyToggleUndockedStash is { } hk && hk.Value.MainKey != KeyCode.None && hk.Value.IsDown())
                 _inspector.ToggleFloatingStash();
+#if HS2 || AI
+            if (GUIUtility.keyboardControl == 0 && Down(HeelzControlService.HotkeyToggleHeelzControl)) ToggleHeelzPanel();
+#endif
         }
 
         private void OnDestroy()

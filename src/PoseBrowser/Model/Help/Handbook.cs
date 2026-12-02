@@ -31,12 +31,12 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Help
             Inspector = "inspector", History = "history", Stash = "stash", Items = "items", Chars = "chars", Tags = "tags",
             Suggestions = "suggestions", Groups = "groups", Capture = "capture", Files = "files", ImportExport = "zip",
             Translation = "translation", Minimize = "minimize", Hotkeys = "hotkeys", Settings = "settings", Data = "data",
-            Integration = "integration";
+            Integration = "integration", Plugins = "plugins";
 
         public static readonly string[] All =
         {
             Start, Gallery, Filters, Folders, Apply, Inspector, History, Stash, Items, Chars, Tags, Suggestions, Groups, Capture,
-            Files, ImportExport, Translation, Minimize, Hotkeys, Settings, Data, Integration
+            Files, ImportExport, Translation, Minimize, Hotkeys, Settings, Data, Integration, Plugins
         };
     }
 

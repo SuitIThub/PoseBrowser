@@ -282,15 +282,10 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         private static readonly string[] PresetNames = { "Graphite", "Glass", "Gallery" };
         private Color _accentEdit;
-        private string _heelzOff = "", _heelzOn = "";
 
         public void ShowSettings()
         {
             ColorUtility.TryParseHtmlString("#" + C.Options.AccentHex, out _accentEdit);
-#if HS2 || AI
-            _heelzOff = HeelzControlService.HeelsOffTagsEntry?.Value ?? "";
-            _heelzOn = HeelzControlService.HeelsOnTagsEntry?.Value ?? "";
-#endif
             _viewH = 400f;
             OpenCustom("Settings", 440, 640, DrawSettings);
         }
@@ -395,40 +390,17 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                     y += rowH + Kit.S(8);
                 }
 
-                Widgets.Section(new Rect(0, y, w, Kit.S(18)), "INTEGRATION");
+                Widgets.Section(new Rect(0, y, w, Kit.S(18)), "PLUGINS");
                 y += Kit.S(22);
-                if (PoseBrowserNextConfig.NgwPoseButtonRedirect is { } ngw)
+                Gfx.Text(new Rect(0, y, w, Kit.S(34)), "Heelz, pose editor physics, NextGen Workspace and translation are set up on the Plugins tab.", Wrap(), Kit.TextDim);
+                y += Kit.S(36);
+                if (Widgets.Button(new Rect(0, y, Kit.S(200), rowH), "Open the Plugins tab", "puzzle", ButtonKind.Normal))
                 {
-                    bool v = Widgets.Toggle(new Rect(0, y, w, Kit.S(20)), "NextGen Workspace's Poses button opens this browser", ngw.Value,
-                        tooltip: "Needs NextGen Workspace (and Global Search, which provides that button)");
-                    if (v != ngw.Value) ngw.Value = v;
-                    y += Kit.S(24);
+                    Close();
+                    _w.OpenPlugins(Inspector.CardHeelz);
+                    return 0;
                 }
-                if (PePoseCompatService.IsPeDetected && PePoseCompatService.IncludeBreastButtInPoses is { } pe)
-                {
-                    bool v = Widgets.Toggle(new Rect(0, y, w, Kit.S(20)), "Save " + PePoseCompatService.PluginDisplayName + " breast/butt physics into poses", pe.Value);
-                    if (v != pe.Value) pe.Value = v;
-                    y += Kit.S(24);
-                }
-#if HS2 || AI
-                if (HeelzControlService.IsHeelzDetected)
-                {
-                    Widgets.Label(new Rect(0, y, w, Kit.S(18)), "Heelz: tags that switch heels off / on (comma-separated)", dim: true, small: true);
-                    y += Kit.S(20);
-                    _heelzOff = Widgets.TextField(new Rect(0, y, w, rowH), "pb_heelz_off", _heelzOff, "Off tags");
-                    y += rowH + Kit.S(4);
-                    _heelzOn = Widgets.TextField(new Rect(0, y, w, rowH), "pb_heelz_on", _heelzOn, "On tags");
-                    y += rowH + Kit.S(4);
-                    if (Widgets.Button(new Rect(0, y, Kit.S(160), rowH), "Apply Heelz rules"))
-                    {
-                        HeelzControlService.SetHeelsOffTags(new HashSet<string>(_heelzOff.Split(',').Select(t => t.Trim()).Where(t => t.Length > 0), StringComparer.OrdinalIgnoreCase));
-                        HeelzControlService.SetHeelsOnTags(new HashSet<string>(_heelzOn.Split(',').Select(t => t.Trim()).Where(t => t.Length > 0), StringComparer.OrdinalIgnoreCase));
-                    }
-                    if (Widgets.Button(new Rect(Kit.S(166), y, Kit.S(150), rowH), "Heelz Control…", null, ButtonKind.Ghost) && PoseBrowserNextApi.Gui is { } gui)
-                        gui.SetHeelzControlVisible(!gui.IsHeelzControlVisible);
-                    y += rowH + Kit.S(8);
-                }
-#endif
+                y += rowH + Kit.S(8);
                 Widgets.Section(new Rect(0, y, w, Kit.S(18)), "TAG SUGGESTIONS");
                 y += Kit.S(22);
                 if (PoseBrowserNextConfig.SuggestionsEnabled is { } se)
@@ -448,19 +420,6 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                         tooltip: "Suggestions you unchecked or right-clicked away come back"))
                     Confirm("Reset rejected suggestions", "Show all suggestions you rejected again?", "Reset", () => { C.ResetRejections(); ShowSettings(); });
                 y += rowH + Kit.S(8);
-                if (PoseBrowserNextConfig.TranslateNames is { } tn)
-                {
-                    bool v = Widgets.Toggle(new Rect(0, y, w, Kit.S(20)), "Translate Japanese/Chinese names (XUnity AutoTranslator)", tn.Value,
-                        tooltip: StudioAutoTranslation.IsAvailable ? "Uses XUnity AutoTranslator's online translation; results are cached" : "XUnity AutoTranslator is not installed");
-                    if (v != tn.Value) tn.Value = v;
-                    y += Kit.S(24);
-                }
-                if (PoseBrowserNextConfig.ShowTranslatedNames is { } sn)
-                {
-                    bool v = Widgets.Toggle(new Rect(0, y, w, Kit.S(20)), "Show translated names", sn.Value);
-                    if (v != sn.Value) sn.Value = v;
-                    y += Kit.S(28);
-                }
 #if HS2 || AI
                 y = DrawSmartCaptureSettings(w, y, rowH);
 #endif

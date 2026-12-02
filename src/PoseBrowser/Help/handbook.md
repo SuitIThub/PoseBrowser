@@ -10,7 +10,7 @@ Open it with the **mannequin button** in Studio's left toolbar. The window remem
 4. **Filter column** — search, presets, tag filters, view options and the folder tree.
 5. **Gallery bar** — number of poses in view, previous / next pose, zoom.
 6. **Gallery** — the poses in view, in their real image format. Group cards hold several poses.
-7. **Inspector** — details and actions for the selection, plus the History, Stash, Items and Chars tabs.
+7. **Inspector** — details and actions for the selection, plus the History (with the stash), Items, Chars and Plugins tabs.
 
 ## The first start
 On the first start the browser reads the whole library once and builds an index. This runs in the background; the gallery fills while it works. Later starts only re-read files that changed.
@@ -91,7 +91,7 @@ With several poses (or a group) selected, **Apply to characters** distributes th
 - Without a Chars list the selected characters are used in selection order; Male/Female-tagged poses then only follow that order. Fill the Chars list when the sex matters.
 
 ## After applying
-- **Heels**: the Heelz rules in the settings can switch heels off or on by pose tag (for example off for *Sitting*).
+- **Heels**: the Heelz rules on the Plugins tab can switch heels off or on by pose tag (for example off for *Sitting*).
 - The animation is stopped (speed 0) after applying when that option is on, so the pose stays exactly as saved.
 - Every change is recorded in the **History** and can be undone.
 
@@ -115,23 +115,25 @@ The Selection tab shows what you selected in the gallery: one pose, several pose
 With several poses selected you can apply them to characters, add or remove tags for all of them at once (a tag shown filled is on every pose), make them a **Group**, take **Images**, mark them as **Favourite**, and move, copy, duplicate, export or delete them together.
 
 # history | History & undo
-Every pose change the browser makes is recorded per character. The History tab lists it, newest first.
+Every pose change the browser makes is recorded per character. The History tab lists it, newest first, below the stash (see Stash).
 
 ![history.jpg]
 - **Undo / Redo** at the top (also in the window header) step back and forth.
 - **Click an entry** to restore that state.
 - **Pose / Position / Rotation** choose what a click restores — for example only the pose, keeping where the character stands.
 - *from …* shows which pose was replaced.
+- The **★** on an entry (shown on hover) keeps that state in the stash.
 
 The number of entries kept per character is set in the settings (History per character). The history survives restarts.
 
 # stash | Stash
-The stash is a clipboard for poses that are not saved as files: keep the current pose of a character, try other poses, and put the kept one back with one click.
+The stash is a clipboard for poses that are not saved as files: keep the current pose of a character, try other poses, and put the kept one back with one click. It sits at the top of the **History** tab.
 
 ![stash.jpg]
 - Select **one** character in Studio and press **Stash selected character**.
 - Click an entry to apply it to the selected characters.
 - **Remove an entry after applying it** keeps the stash short.
+- The **★** on a history entry puts that earlier state into the stash.
 - The small button on the right opens the stash as its own **floating window**, which stays open when the browser is closed. It has its own hotkey.
 
 # items | Items for a pose
@@ -273,7 +275,7 @@ Many pose packs use Japanese or Chinese names. When **XUnity AutoTranslator** is
 - for the search — you can search for the English words,
 - for tag suggestions — translated words become tag ideas.
 
-Translations are cached, so each name is translated only once. Both options (translate, show translated names) are in the settings.
+Translations are cached, so each name is translated only once. Both options (translate, show translated names) are on the **Plugins** tab under XUnity AutoTranslator.
 
 > If names stay untranslated, check that AutoTranslator itself translates game texts — the browser uses its online translation.
 
@@ -284,6 +286,7 @@ The **–** button in the header shrinks the browser to a floating mannequin log
 - **Click** the logo to bring the window back.
 - **Drag** the logo to move it anywhere; its position is remembered.
 - **Hover** the logo: a ring of buttons opens — restore window, Smart Capture of the current pose, next pose, redo, random pose, undo, previous pose, favourite.
+- With **Heelz** installed (HS2/AI), the restore button becomes a **heels** button: click switches heels on or off for the selected characters (off if any of them wears heels, otherwise on — and pinned, see Plugins); right-click opens the browser on the Heelz settings. Restoring the window is then a click on the logo.
 
 ![radial_edge.jpg]
 At a screen edge or corner the ring folds into a half or quarter circle, so every button stays on screen.
@@ -291,7 +294,7 @@ At a screen edge or corner the ring folds into a half or quarter circle, so ever
 Opening the browser from the toolbar always shows the full window.
 
 # hotkeys | Hotkeys
-Every action can get a hotkey — none is set by default. Set them in the **Configuration Manager** (F1) → *Pose Browser · Keyboard shortcuts*. Hotkeys work while the browser is open or minimized (not while you type in a text field); *Toggle Pose Browser window*, the stash and Heelz Control also work while it is closed.
+Every action can get a hotkey — none is set by default. Set them in the **Configuration Manager** (F1) → *Pose Browser · Keyboard shortcuts*. Hotkeys work while the browser is open or minimized (not while you type in a text field); *Toggle Pose Browser window*, the stash and Heelz also work while it is closed.
 
 - **Next pose / Previous pose** — step through the view and apply.
 - **Next / Previous browse target (folder step)** — select the next / previous pose without applying it.
@@ -306,7 +309,7 @@ Every action can get a hotkey — none is set by default. Set them in the **Conf
 - **Toggle tag review** — the tag-suggestion review.
 - **Apply selected poses** — the selection onto the selected characters.
 - **Toggle undocked pose stash** — the floating stash window.
-- **Toggle Heelz Control window**.
+- **Toggle Heelz Control window** — opens the browser on the Plugins tab with Heelz; press again to close it.
 
 # settings | Settings
 Main menu → **Settings…**
@@ -323,13 +326,11 @@ Main menu → **Settings…**
 - **Auto-capture delay** — the wait per Smart Capture shot (recommended 1.5 s).
 
 ![settings3.jpg]
-## Integration
-- **NextGen Workspace's Poses button opens this browser**.
-- **Save HS2PE breast/butt physics into poses**.
-- **Heelz** — tags that switch heels off or on when a pose is applied; *Apply Heelz rules* applies them now; *Heelz Control…* opens its window.
+## Plugins
+Settings for other plugins (Heelz, HS2PE, NextGen Workspace, translation) are on the **Plugins** tab; *Open the Plugins tab* goes there.
 
-## Tag suggestions & translation
-Turn suggestions on or off, set the minimum certainty, reset rejected suggestions; turn name translation and translated display on or off.
+## Tag suggestions
+Turn suggestions on or off, set the minimum certainty, reset rejected suggestions.
 
 ![settings4.jpg]
 ## Smart Capture
@@ -353,8 +354,30 @@ Backups of changed or deleted pose files: **UserData/studio/pose/!_AutoBackup**.
 > Back up this folder together with your poses — tags and groups are worth hours of work.
 
 # integration | Working with other plugins
-- **NextGen Workspace** — its *Poses* button opens this browser (can be turned off in the settings).
-- **Heelz** — heels switched by pose tags; the *Heelz Control* window manages per-character overrides.
+- **NextGen Workspace** — its *Poses* button opens this browser (can be turned off on the Plugins tab).
+- **Heelz** — heels per character and by pose tag (see Plugins & Heelz).
 - **HS2PE** — breast and butt physics can be stored in poses and restored with them.
 - **XUnity AutoTranslator** — translates Japanese and Chinese names (see Japanese & Chinese names).
 - **KKAPI** — provides the toolbar button. Hotkeys are BepInEx shortcuts, set in the Configuration Manager.
+
+# plugins | Plugins & Heelz
+The **Plugins** tab in the right column lists the plugins the Pose Browser works with. Each card shows whether the plugin was **found**, what the browser does with it, and its settings — click a card's name to open or close it.
+
+## Heelz (HS2 / AI)
+Every character in the scene has a row with its name, whether it wears shoes and heels (and the heel height), and one switch:
+- **Auto** — the tag rules below decide whenever a pose is applied. The row shows *auto ·* and what is active right now.
+- **On / Off** — pinned: heels stay on or off, the rules leave this character alone.
+
+Below the characters are the rules:
+- **Heels off for poses tagged** — for example *Sitting*, *Lying*.
+- **Heels on for poses tagged** — for example *Standing*.
+- Type a tag and press Enter, or pick one of the suggested tags; click a tag to remove it. When a pose matches both lists, *off* wins.
+
+> The heels button of the radial menu (see Minimize & radial menu) switches the selected characters on or off and pins them. Right-click it to come back here.
+
+Undo and history jumps reset characters on Auto to Heelz' own default; pinned characters keep their setting.
+
+## Other plugins
+- **HS2PE / AIPE / KKPE** — *Save breast/butt physics into poses*.
+- **NextGen Workspace** — *Its Poses button opens this browser*.
+- **XUnity AutoTranslator** — *Translate Japanese/Chinese names* and *Show translated names* (see Japanese & Chinese names).

@@ -60,7 +60,6 @@ namespace HS2SandboxPlugin
         public bool IsNotebookVisible => IsWindowVisible(SandboxWindowKeys.Notebook);
         public bool IsFileEditorVisible => IsWindowVisible(SandboxWindowKeys.FileEditor);
         public bool IsPoseBrowserVisible => IsWindowVisible(SandboxWindowKeys.PoseBrowser);
-        public bool IsHeelzControlVisible => IsWindowVisible(SandboxWindowKeys.HeelzControl);
         public bool IsAnimBrowserVisible => IsWindowVisible(SandboxWindowKeys.AnimBrowser);
 
         public bool IsWindowVisible(string key) =>
@@ -82,7 +81,6 @@ namespace HS2SandboxPlugin
         public void SetNotebookVisible(bool visible) => SetWindowVisible(SandboxWindowKeys.Notebook, visible);
         public void SetFileEditorVisible(bool visible) => SetWindowVisible(SandboxWindowKeys.FileEditor, visible);
         public void SetPoseBrowserVisible(bool visible) => SetWindowVisible(SandboxWindowKeys.PoseBrowser, visible);
-        public void SetHeelzControlVisible(bool visible) => SetWindowVisible(SandboxWindowKeys.HeelzControl, visible);
         public void SetAnimBrowserVisible(bool visible) => SetWindowVisible(SandboxWindowKeys.AnimBrowser, visible);
     }
 }

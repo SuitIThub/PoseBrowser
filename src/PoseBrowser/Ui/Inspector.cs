@@ -6,16 +6,16 @@ using UnityEngine;
 
 namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 {
-    /// <summary>Right column (spec §5): tabs Selection · History · Stash · Items · Chars. The selection tab adapts
+    /// <summary>Right column (spec §5, plugins-tab spec §1): tabs Selection · History (with the stash) · Items · Chars · Plugins. The selection tab adapts
     /// to one pose, several poses or a group; actions live here instead of a button bar.</summary>
     internal sealed partial class Inspector
     {
-        private static readonly string[] TabNames = { "Selection", "History", "Stash", "Items", "Chars" };
+        private static readonly string[] TabNames = Model.InspectorTabs.Names;
         private static readonly string[] ScrollIds = { "pb_insp_0", "pb_insp_1", "pb_insp_2", "pb_insp_3", "pb_insp_4" };
         private readonly List<Box> _flow = new List<Box>();
         private readonly PoseBrowserNextWindow _w;
         private readonly Dictionary<int, float> _contentH = new Dictionary<int, float>();
-        private string _tagInput = "";
+        private readonly Dictionary<string, string> _tagInputs = new Dictionary<string, string>();
         private float _viewHeight = 1000f;
         private readonly List<float> _widths = new List<float>();
         private readonly List<string> _tagScratch = new List<string>();
@@ -30,8 +30,10 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         public void ShowSelection()
         {
-            if (C.Options.InspectorTab == 3 && C.SelectedPoses.Count == 1) return; // stay on Items for the new pose
-            C.Options.InspectorTab = 0;
+            int t = C.Options.InspectorTab;
+            if (t == Model.InspectorTabs.Items && C.SelectedPoses.Count == 1) return; // stay on Items for the new pose
+            if (t == Model.InspectorTabs.Plugins) return; // keep the Heelz rows in view while trying poses
+            C.Options.InspectorTab = Model.InspectorTabs.Selection;
         }
 
         public void Draw(Rect r)
@@ -55,11 +57,11 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             {
                 switch (nt)
                 {
-                    case 0: y = DrawSelection(w, y); break;
-                    case 1: y = DrawHistory(w, y); break;
-                    case 2: y = DrawStash(w, y, floating: false); break;
-                    case 3: y = DrawItems(w, y); break;
-                    default: y = DrawChars(w, y); break;
+                    case Model.InspectorTabs.Selection: y = DrawSelection(w, y); break;
+                    case Model.InspectorTabs.History: y = DrawHistory(w, DrawStash(w, y, floating: false) + Kit.S(6)); break;
+                    case Model.InspectorTabs.Items: y = DrawItems(w, y); break;
+                    case Model.InspectorTabs.Chars: y = DrawChars(w, y); break;
+                    default: y = DrawPlugins(w, y); break;
                 }
             }
             finally
@@ -200,7 +202,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             {
                 ("Update", "save", () => UpdateMenu(item), "Overwrite this pose with the first selected character"),
                 ("Image", "camera", () => CaptureSelection(new List<PoseGridItem> { item }), "Capture a new thumbnail (Smart Capture)"),
-                ("Items", "package", () => { C.Options.InspectorTab = 3; }, "Workspace items linked to this pose"),
+                ("Items", "package", () => { C.Options.InspectorTab = Model.InspectorTabs.Items; }, "Workspace items linked to this pose"),
             };
             y = ActionButtons(w, y, actions);
             y = MoreButton(w, y, new List<MenuItem>
@@ -416,7 +418,14 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         // ---------------------------------------------------------------- shared pieces
 
         /// <summary>Tag chips (click = remove / add to all) and an add field with suggestions.</summary>
-        private float TagEditor(float w, float y, List<string> tags, Func<string, bool> onAll, Action<string, bool> set, string title = "TAGS")
+        private float TagEditor(float w, float y, List<string> tags, Func<string, bool> onAll, Action<string, bool> set, string title = "TAGS", string fieldId = "pb_tag_add")
+        {
+            string _tagInput = _tagInputs.TryGetValue(fieldId, out var ti) ? ti : "";
+            try { return TagEditorBody(w, y, tags, onAll, set, title, fieldId, ref _tagInput); }
+            finally { _tagInputs[fieldId] = _tagInput; }
+        }
+
+        private float TagEditorBody(float w, float y, List<string> tags, Func<string, bool> onAll, Action<string, bool> set, string title, string fieldId, ref string _tagInput)
         {
             float chipH = Kit.S(22);
             Widgets.Section(new Rect(0, y, w, Kit.S(18)), title);
@@ -439,8 +448,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             }
             Rect field = new Rect(0, y, w, Kit.T.RowH);
             Event e = Event.current;
-            bool enter = e.type == EventType.KeyDown && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) && GUI.GetNameOfFocusedControl() == "pb_tag_add";
-            _tagInput = Widgets.TextField(field, "pb_tag_add", _tagInput, "Add tag…", "tag");
+            bool enter = e.type == EventType.KeyDown && (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) && GUI.GetNameOfFocusedControl() == fieldId;
+            _tagInput = Widgets.TextField(field, fieldId, _tagInput, "Add tag…", "tag");
             y += Kit.T.RowH + Kit.S(4);
             if (enter && _tagInput.Trim().Length > 0)
             {

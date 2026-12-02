@@ -20,6 +20,13 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         {
             "  Restore window", "  Smart capture this pose", "  Next pose", "  Redo", "  Random pose", "  Undo", "  Previous pose", "  Favourite"
         };
+        private const string HeelzRingIcon = "footprints";
+        private const string HeelzRingLabel = "  Heels on/off · right-click: Heelz";
+
+        /// <summary>With Heelz installed the first slot switches heels instead of restoring (the logo itself restores).</summary>
+        private bool HeelzSlot => C.HeelzAvailable;
+        private string RingIcon(int i) => i == 0 && HeelzSlot ? HeelzRingIcon : RingIcons[i];
+        private string RingLabel(int i) => i == 0 && HeelzSlot ? HeelzRingLabel : RingLabels[i];
 
         private RadialLayout.P[]? _ring;
         private float _ringKeyX = float.NaN, _ringKeyY, _ringKeyW, _ringKeyH, _ringKeyS, _ringReach;
@@ -133,12 +140,18 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                         Gfx.Rect(br, h ? Kit.Accent : Kit.PanelBg * new Color(1, 1, 1, 0.95f), btn * 0.5f);
                         Gfx.Outline(br, Kit.Border, btn * 0.5f, 1f);
                         float s = btn * 0.5f;
-                        Icons.Draw(new Rect(br.center.x - s * 0.5f, br.center.y - s * 0.5f, s, s), RingIcons[i], h ? Kit.AccentText : Kit.Text);
+                        Icons.Draw(new Rect(br.center.x - s * 0.5f, br.center.y - s * 0.5f, s, s), RingIcon(i), h ? Kit.AccentText : Kit.Text);
                     }
                     if (h && e.type == EventType.MouseDown && e.button == 0)
                     {
                         e.Use();
                         RadialAction(i);
+                        return;
+                    }
+                    if (h && e.type == EventType.MouseDown && e.button == 1 && i == 0 && HeelzSlot)
+                    {
+                        e.Use();
+                        OpenPlugins(Inspector.CardHeelz);
                         return;
                     }
                     IMGUIUtils.EatInputInRect(br); // only the buttons themselves block Studio input
@@ -150,7 +163,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                     float ly = hp.Y + btn * 0.6f + lh <= Screen.height ? hp.Y + btn * 0.6f : hp.Y - btn * 0.6f - lh;
                     var lab = new Rect(Mathf.Clamp(hp.X - lw * 0.5f, 0, Screen.width - lw), ly, lw, lh);
                     if (e.type == EventType.Repaint) Gfx.Rect(lab, Kit.PanelBg * new Color(1, 1, 1, 0.92f), Kit.S(6));
-                    Widgets.Label(lab, RingLabels[hover], small: true);
+                    Widgets.Label(lab, RingLabel(hover), small: true);
                 }
             }
 
@@ -172,7 +185,10 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         {
             switch (i)
             {
-                case 0: SetMinimized(false); break;
+                case 0:
+                    if (HeelzSlot) C.ToggleHeelzSelected();
+                    else SetMinimized(false);
+                    break;
                 case 1: C.CaptureCurrentPose(); break;
                 case 2: _gallery.Step(1); break;
                 case 3: C.Redo(); break;

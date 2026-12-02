@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 {
-    /// <summary>History, Stash, Items and Chars tabs (same features as the old panes) and the floating stash.</summary>
+    /// <summary>History tab (stash on top, automatic history below), Items and Chars tabs, and the floating stash.</summary>
     internal sealed partial class Inspector
     {
         private bool _floatingStash;
@@ -39,6 +39,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         {
             float rowH = Kit.T.RowH;
             float half = (w - Kit.S(6)) * 0.5f;
+            Widgets.Section(new Rect(0, y, w, Kit.S(18)), "HISTORY");
+            y += Kit.S(22);
             if (Widgets.Button(new Rect(0, y, half, rowH), "Undo", "undo-2", ButtonKind.Normal, C.CanUndo)) C.Undo();
             if (Widgets.Button(new Rect(half + Kit.S(6), y, half, rowH), "Redo", "redo-2", ButtonKind.Normal, C.CanRedo)) C.Redo();
             y += rowH + Kit.S(8);
@@ -84,12 +86,15 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                         if (current) Gfx.Rect(row, Kit.Accent * new Color(1, 1, 1, 0.22f), Kit.T.RadiusChip);
                         else if (hover) Gfx.Rect(row, Kit.CardBg, Kit.T.RadiusChip);
                         Icons.Draw(new Rect(Kit.S(6), y + (rh - Kit.S(14)) * 0.5f, Kit.S(14), Kit.S(14)), current ? "play" : "history", current ? Kit.Accent : Kit.TextDim);
-                        float tx = Kit.S(26), tw = w - Kit.S(30);
+                        float tx = Kit.S(26), tw = w - Kit.S(56);
                         Gfx.Text(new Rect(tx, y + Kit.S(2), tw, Kit.S(18)), Kit.Fit(title, Kit.Body, tw), Kit.Style(Kit.T.FontSize, current), current ? Kit.Text : Kit.Text * new Color(1, 1, 1, 0.9f));
                         Gfx.Text(new Rect(tx, y + Kit.S(19), tw, Kit.S(15)), Kit.Fit(sub, Kit.Small, tw), Kit.Small, Kit.TextDim);
                     }
                     if (hover) Tooltip.Set(row, entry.GetDisplayBody() + (current ? "\n(current state)" : "\nClick: restore this state"));
-                    if (oci != null && Widgets.Clicked(row)) C.JumpHistory(oci, i);
+                    Rect star = new Rect(w - Kit.S(26), y + (rh - Kit.S(22)) * 0.5f, Kit.S(22), Kit.S(22));
+                    if (hover && Widgets.IconButton(star, "star", "Keep this state in the stash"))
+                        C.StashHistoryEntry(tl.DisplayName ?? "Character", tl.DicKey, entry);
+                    else if (oci != null && Widgets.Clicked(row)) C.JumpHistory(oci, i);
                     y += rh + Kit.S(2);
                 }
                 y += Kit.S(6);
@@ -111,6 +116,11 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         private float DrawStash(float w, float y, bool floating)
         {
             float rowH = Kit.T.RowH;
+            if (!floating)
+            {
+                Widgets.Section(new Rect(0, y, w, Kit.S(18)), "STASH");
+                y += Kit.S(22);
+            }
             if (Widgets.Button(new Rect(0, y, w - (floating ? 0 : rowH + Kit.S(4)), rowH), "Stash selected character", "clipboard", ButtonKind.Primary, C.SelectedChars.Count == 1,
                     C.SelectedChars.Count == 1 ? "Keep this character's FK/IK pose in the stash" : "Select exactly one character"))
                 C.StashSelected();

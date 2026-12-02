@@ -65,3 +65,6 @@ arrow-up
 arrow-down
 shuffle
 maximize-2
+footprints
+puzzle
+pin
