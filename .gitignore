@@ -54,3 +54,6 @@ tools/
 
 
 .superpowers/
+
+# release notes (body of the GitHub release)
+!docs/releases/
