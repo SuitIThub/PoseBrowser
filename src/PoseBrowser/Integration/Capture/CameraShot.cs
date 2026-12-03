@@ -8,14 +8,16 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Integration.Capture
     /// The transform is changed only for this render and put back right after, so CameraControl never sees it.</summary>
     internal static class CameraShot
     {
-        private const int MinRenderLong = 1024, MaxRenderLong = 2048;
-
         /// <param name="generation">Mark generation; 0 = no mark (preview).</param>
-        /// <param name="outLong">Long side of the saved image; rendered at least twice as large and scaled down.</param>
+        /// <param name="outLong">Long side of the saved image.</param>
+        /// <remarks>Renders into a target of exactly the screen's size (the camera's aspect is still the format's, so
+        /// the picture is stretched and the final resize to the format undoes that). Screen-space effects size their
+        /// buffers from the screen: the Graphics plugin's screen-space SSS sets its lighting camera's pixelRect while
+        /// that camera still targets a screen-sized texture, so any other render size leaves most of its lighting
+        /// buffer empty and the skin renders black.</remarks>
         public static byte[] Render(Camera cam, FrameResult f, int generation, int outLong = 512)
         {
-            int renderLong = Mathf.Clamp(outLong * 2, MinRenderLong, MaxRenderLong);
-            CaptureFormats.Size(f.Format, renderLong, out int rw, out int rh);
+            int rw = Screen.width, rh = Screen.height;
             CaptureFormats.Size(f.Format, outLong, out int ow, out int oh);
             Vector3 pos = cam.transform.position;
             Quaternion rot = cam.transform.rotation;
@@ -29,7 +31,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Integration.Capture
                 cam.transform.position = new Vector3(f.Position.X, f.Position.Y, f.Position.Z);
                 cam.transform.rotation = new Quaternion(f.Rotation.X, f.Rotation.Y, f.Rotation.Z, f.Rotation.W);
                 cam.fieldOfView = f.VFov;
-                cam.aspect = rw / (float)rh;
+                cam.aspect = ow / (float)oh;
                 cam.targetTexture = rt;
                 cam.Render();
                 RenderTexture.active = rt;
@@ -53,12 +55,15 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Integration.Capture
             return generation > 0 ? CaptureMarker.Add(png, generation) : png;
         }
 
-        /// <summary>Scales down in halving steps: one bilinear blit only reads 2×2 source pixels, so a single jump
-        /// by more than 2× skips pixels and aliases. Destroys <paramref name="tex"/>.</summary>
+        /// <summary>Scales down in halving steps, each axis on its own (the render is stretched to the screen): one
+        /// bilinear blit only reads 2×2 source pixels, so a single jump by more than 2× skips pixels and aliases.
+        /// Destroys <paramref name="tex"/>.</summary>
         private static Texture2D Downscale(Texture2D tex, int w, int h)
         {
-            while (tex.width / 2 >= w && tex.height / 2 >= h)
-                tex = PoseDataService.ResizeTexture(tex, tex.width / 2, tex.height / 2);
+            while (tex.width / 2 >= w || tex.height / 2 >= h)
+                tex = PoseDataService.ResizeTexture(tex,
+                    tex.width / 2 >= w ? tex.width / 2 : tex.width,
+                    tex.height / 2 >= h ? tex.height / 2 : tex.height);
             return PoseDataService.ResizeTexture(tex, w, h);
         }
     }
