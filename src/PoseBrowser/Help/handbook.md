@@ -329,6 +329,7 @@ Main menu → **Settings…**
 - **Stop the animation (speed 0) when a pose is applied**.
 - **History per character** — how many entries are kept.
 - **Auto-capture delay** — the wait per Smart Capture shot (recommended 1.5 s).
+- **Thumbnail resolution** — long side of the images Smart Capture saves (256–1024 px, default 512). Larger images stay sharp on big screens and high UI scales, but each pose file gets bigger. Existing images keep their size until they are captured again.
 
 ![settings3.jpg]
 ## Plugins

@@ -380,7 +380,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                         while (wait.MoveNext()) yield return wait.Current;
                         if (_smartCancel) break;
                         var res = new ShotResult();
-                        IEnumerator shoot = ShotRoutine(jobChars, Math.Max(0, sj.MemberOf(shot)), extra, gen, 256, res, snap);
+                        IEnumerator shoot = ShotRoutine(jobChars, Math.Max(0, sj.MemberOf(shot)), extra, gen, PoseBrowserConfig.ThumbnailLongSide, res, snap);
                         while (shoot.MoveNext()) yield return shoot.Current;
                         if (res.Png != null)
                         {

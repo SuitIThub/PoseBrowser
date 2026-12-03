@@ -8,12 +8,14 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Integration.Capture
     /// The transform is changed only for this render and put back right after, so CameraControl never sees it.</summary>
     internal static class CameraShot
     {
-        private const int RenderLong = 1024;
+        private const int MinRenderLong = 1024, MaxRenderLong = 2048;
 
         /// <param name="generation">Mark generation; 0 = no mark (preview).</param>
-        public static byte[] Render(Camera cam, FrameResult f, int generation, int outLong = 256)
+        /// <param name="outLong">Long side of the saved image; rendered at least twice as large and scaled down.</param>
+        public static byte[] Render(Camera cam, FrameResult f, int generation, int outLong = 512)
         {
-            CaptureFormats.Size(f.Format, RenderLong, out int rw, out int rh);
+            int renderLong = Mathf.Clamp(outLong * 2, MinRenderLong, MaxRenderLong);
+            CaptureFormats.Size(f.Format, renderLong, out int rw, out int rh);
             CaptureFormats.Size(f.Format, outLong, out int ow, out int oh);
             Vector3 pos = cam.transform.position;
             Quaternion rot = cam.transform.rotation;
@@ -45,10 +47,19 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Integration.Capture
                 cam.fieldOfView = fov;
                 cam.ResetAspect();
             }
-            var small = PoseDataService.ResizeTexture(tex, ow, oh); // destroys tex
+            var small = Downscale(tex, ow, oh);
             byte[] png = small.EncodeToPNG();
             Object.Destroy(small);
             return generation > 0 ? CaptureMarker.Add(png, generation) : png;
+        }
+
+        /// <summary>Scales down in halving steps: one bilinear blit only reads 2×2 source pixels, so a single jump
+        /// by more than 2× skips pixels and aliases. Destroys <paramref name="tex"/>.</summary>
+        private static Texture2D Downscale(Texture2D tex, int w, int h)
+        {
+            while (tex.width / 2 >= w && tex.height / 2 >= h)
+                tex = PoseDataService.ResizeTexture(tex, tex.width / 2, tex.height / 2);
+            return PoseDataService.ResizeTexture(tex, w, h);
         }
     }
 }

@@ -15,6 +15,16 @@ namespace HS2SandboxPlugin
         public static ConfigEntry<float>? CardColumnWidth;
         public static ConfigEntry<int>? ItemsPerPage;
         public static ConfigEntry<float>? AutoCaptureDelaySeconds;
+        public static ConfigEntry<int>? ThumbnailResolution;
+
+        /// <summary>Choices for <see cref="ThumbnailResolution"/> (long side of a Smart Capture image, px).</summary>
+        public static readonly int[] ThumbnailResolutions = { 256, 384, 512, 768, 1024 };
+        public const int DefaultThumbnailResolution = 512;
+
+        /// <summary>Long side of Smart Capture thumbnails; falls back to the default for values off the list.</summary>
+        public static int ThumbnailLongSide =>
+            ThumbnailResolution is { } e && System.Array.IndexOf(ThumbnailResolutions, e.Value) >= 0 ? e.Value : DefaultThumbnailResolution;
+
         public static ConfigEntry<KeyboardShortcut>? HotkeyNextPose;
         public static ConfigEntry<KeyboardShortcut>? HotkeyPrevPose;
         public static ConfigEntry<KeyboardShortcut>? HotkeyNextBrowse;
@@ -72,6 +82,15 @@ namespace HS2SandboxPlugin
                 new ConfigDescription(
                     "Pause after applying each pose before taking a thumbnail during Auto-capture. Editable in Pose Browser → Options.",
                     new AcceptableValueRange<float>(0.5f, 30f)));
+
+            ThumbnailResolution = cfg.Bind(
+                "Pose Browser",
+                "Thumbnail resolution (px)",
+                DefaultThumbnailResolution,
+                new ConfigDescription(
+                    "Long side of the thumbnails Smart Capture saves. Larger images stay sharp on big screens and high UI scales but make each pose file bigger. " +
+                    "Existing thumbnails keep their size until they are captured again. Editable in Pose Browser → Settings.",
+                    new AcceptableValueList<int>(ThumbnailResolutions)));
 
             HistoryMaxEntries = cfg.Bind(
                 "Pose Browser",

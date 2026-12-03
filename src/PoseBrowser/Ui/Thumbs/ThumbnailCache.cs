@@ -9,11 +9,14 @@ using UnityEngine;
 namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 {
     /// <summary>Budgeted thumbnail loading (spec §8): file bytes are read on worker threads (PNG part only), decoded on
-    /// the main thread within a per-frame time budget, kept in an LRU of at most <see cref="Capacity"/> textures.
+    /// the main thread within a per-frame time budget, kept in an LRU of at most <see cref="Capacity"/> textures and
+    /// <see cref="PixelBudget"/> pixels (large thumbnails from a higher capture resolution keep fewer in memory).
     /// Only paths requested for the visible area (plus look-ahead) are loaded.</summary>
     internal sealed class ThumbnailCache
     {
         public const int Capacity = 600;
+        /// <summary>~48 M pixels (≈190 MB as RGBA). 600 thumbnails at 256 px fit well below it; at 512 px about 280 stay loaded.</summary>
+        public const long PixelBudget = 48L * 1024 * 1024;
         private const int MaxInFlight = 3;
 
         private sealed class Node
@@ -32,6 +35,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         private readonly object _lock = new object();
         private readonly Queue<KeyValuePair<string, byte[]?>> _done = new Queue<KeyValuePair<string, byte[]?>>();
         private int _inFlight;
+        private long _pixels;
         private int _generation;
         // bumped when a key is invalidated: a read already in flight for the old file must not be stored
         private readonly Dictionary<string, int> _keyGen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -132,6 +136,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 if (n.Tex != null) UnityEngine.Object.Destroy(n.Tex);
             _loaded.Clear();
             _lru.Clear();
+            _pixels = 0;
             _queue.Clear();
             _queued.Clear();
             _failed.Clear();
@@ -151,7 +156,11 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             _keyGen[key] = (_keyGen.TryGetValue(key, out int g) ? g : 0) + 1;
             if (_loaded.TryGetValue(key, out var n))
             {
-                if (n.Tex != null) UnityEngine.Object.Destroy(n.Tex);
+                if (n.Tex != null)
+                {
+                    _pixels -= Pixels(n.Tex);
+                    UnityEngine.Object.Destroy(n.Tex);
+                }
                 if (n.Lru != null) _lru.Remove(n.Lru);
                 _loaded.Remove(key);
             }
@@ -165,7 +174,10 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             var n = new Node { Key = key, Tex = tex };
             n.Lru = _lru.AddFirst(n);
             _loaded[key] = n;
+            _pixels += Pixels(tex);
         }
+
+        private static long Pixels(Texture2D t) => (long)t.width * t.height;
 
         private void Touch(Node n)
         {
@@ -176,7 +188,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         private void Evict()
         {
-            while (_loaded.Count > Capacity && _lru.Last != null)
+            while ((_loaded.Count > Capacity || _pixels > PixelBudget) && _lru.Last != null)
             {
                 var n = _lru.Last.Value;
                 if (_wanted.Contains(n.Key) && _loaded.Count <= Capacity * 2) break; // never evict what is on screen

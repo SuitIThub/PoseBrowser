@@ -281,6 +281,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         // ---------------------------------------------------------------- settings
 
         private static readonly string[] PresetNames = { "Graphite", "Glass", "Gallery" };
+        private static readonly string[] ThumbResLabels = Array.ConvertAll(PoseBrowserConfig.ThumbnailResolutions, v => v.ToString());
         private Color _accentEdit;
 
         public void ShowSettings()
@@ -388,6 +389,16 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                     float nv = Mathf.Round(Widgets.Slider(new Rect(Kit.S(174), y, w - Kit.S(174), rowH), ad.Value, 0.1f, 5f) * 10f) / 10f;
                     if (Mathf.Abs(nv - ad.Value) > 0.01f) ad.Value = nv;
                     y += rowH + Kit.S(8);
+                }
+                if (PoseBrowserConfig.ThumbnailResolution is { } tr)
+                {
+                    Widgets.Label(new Rect(0, y, Kit.S(170), rowH), "Thumbnail resolution", small: true);
+                    int cur = Array.IndexOf(PoseBrowserConfig.ThumbnailResolutions, PoseBrowserConfig.ThumbnailLongSide);
+                    int sel = Widgets.Tabs(new Rect(Kit.S(174), y, w - Kit.S(174), rowH), ThumbResLabels, cur);
+                    if (sel != cur) tr.Value = PoseBrowserConfig.ThumbnailResolutions[sel];
+                    y += rowH + Kit.S(2);
+                    Widgets.Label(new Rect(Kit.S(174), y, w - Kit.S(174), Kit.S(18)), "Long side in px · larger is sharper, files get bigger · applies to new captures", dim: true, small: true);
+                    y += Kit.S(22);
                 }
 
                 Widgets.Section(new Rect(0, y, w, Kit.S(18)), "PLUGINS");
