@@ -35,11 +35,37 @@ jobs:
         with:
           name: PoseBrowser
           path: out/*.dll
-      - name: Release (tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
+      # Release when a tag v* is pushed, or automatically when a push to main carries a version
+      # (PoseBrowserVersionInfo.cs) that has no tag yet. Notes come from docs/releases/<tag>.md.
+      - name: Decide release
+        id: rel
+        if: github.event_name == 'push'
+        shell: pwsh
+        run: |
+          if ("${{ github.ref }}".StartsWith("refs/tags/v")) {
+            $tag = "${{ github.ref_name }}"
+          } else {
+            $versions = Select-String -Path src/PoseBrowser/PoseBrowserVersionInfo.cs -Pattern 'Version = "([^"]+)"' |
+              ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object -Unique
+            if (@($versions).Count -ne 1) { throw "PoseBrowserVersionInfo.cs has differing versions: $($versions -join ', ')" }
+            $tag = "v$versions"
+            if (git ls-remote --tags origin "refs/tags/$tag") {
+              Write-Host "$tag already exists, no release."
+              exit 0
+            }
+          }
+          $notes = "docs/releases/$tag.md"
+          if (-not (Test-Path $notes)) { throw "Release $tag needs release notes in $notes" }
+          Write-Host "Releasing $tag"
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "notes=$notes" >> $env:GITHUB_OUTPUT
+      - name: Release
+        if: steps.rel.outputs.tag != ''
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.rel.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           files: out/*.dll
-          name: Pose Browser ${{ github.ref_name }}
-          body_path: docs/releases/${{ github.ref_name }}.md
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          name: Pose Browser ${{ steps.rel.outputs.tag }}
+          body_path: ${{ steps.rel.outputs.notes }}
+          prerelease: ${{ contains(steps.rel.outputs.tag, '-') }}
