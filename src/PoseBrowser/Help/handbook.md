@@ -249,7 +249,7 @@ Every automatic image carries an invisible mark in the PNG, so the browser knows
 
 # files | Saving & managing poses
 ## Save a new pose
-Main menu → **Save new pose…**, enter a name. The pose of every selected character is saved into the current folder (one file per character) and gets its thumbnail by Smart Capture.
+Click the **save** button in the gallery bar (left of the selection buttons) or use main menu → **Save new pose…**, then enter a name. The pose of every selected character is saved into the current folder (one file per character) and gets its thumbnail by Smart Capture.
 
 ## Update a pose
 Inspector → **Update**: overwrites the pose file with the current pose of the first selected character — with or without a new image.

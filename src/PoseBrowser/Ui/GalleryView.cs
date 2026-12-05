@@ -115,8 +115,6 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 if (sel > 0) _barText += " · " + sel + " selected";
                 if (gsel > 0) _barText += " · " + gsel + (gsel == 1 ? " group" : " groups");
             }
-            float s0 = r.height;
-            Widgets.Label(new Rect(r.x, r.y, r.width - Kit.S(250) - 3 * (s0 + Kit.S(2)), r.height), _barText, dim: true);
             float s = r.height;
             Rect zin = new Rect(r.xMax - s, r.y, s, s);
             Rect slider = new Rect(zin.x - Kit.S(90), r.y, Kit.S(86), s);
@@ -136,6 +134,10 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             if (Widgets.IconButton(allR, "check-check", "Select all shown poses and groups")) SelectAllShown();
             if (Widgets.IconButton(invR, "flip-horizontal-2", "Invert the selection (of what is shown)")) InvertSelection();
             if (Widgets.IconButton(noneR, "square-dashed", "Select none", enabled: sel + gsel > 0)) SelectNone();
+            Rect saveR = new Rect(allR.x - s - Kit.S(10), r.y, s, s);
+            if (Widgets.IconButton(saveR, "save", "Save the selected character's pose as a new pose in this folder"))
+                _w.Dialogs.ShowSavePose();
+            Widgets.Label(new Rect(r.x, r.y, Mathf.Max(0f, saveR.x - Kit.S(8) - r.x), r.height), _barText, dim: true);
         }
 
         // ---------------------------------------------------------------- mass selection (shown single poses + group cards)
