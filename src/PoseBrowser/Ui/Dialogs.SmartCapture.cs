@@ -28,7 +28,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             _scOld = true;
             _scAuto = only != null; // an explicit "capture this" also re-captures auto-captured images
             _scMainItem = PoseBrowserNextConfig.SmartCaptureLoadMainItem?.Value ?? true;
-            OpenCustom("Smart capture", 900, 560, DrawSmartCaptureStart);
+            OpenCustom("Smart capture", 940, 680, DrawSmartCaptureStart);
             C.BeginSmartPreview(ScChosen(), _scMainItem);
         }
 
@@ -86,9 +86,24 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
             Widgets.Label(new Rect(left.x, y, left.width, Kit.S(18)), "Camera", dim: true, small: true);
             y += Kit.S(22);
-            y = ScSlider(left, y, rowH, PoseBrowserNextConfig.SmartCaptureSideAngle, "Side angle: {0}°", 0f, 90f, 5f, 1f);
-            y = ScSlider(left, y, rowH, PoseBrowserNextConfig.SmartCapturePitch, "From above: {0}°", 0f, 45f, 5f, 1f);
+            if (PoseBrowserNextConfig.SmartCaptureAnchor is { } anchor)
+            {
+                int a = ScTabs(left, y, rowH, "Anchor", new[] { "Head", "Chest", "Hips" }, (int)anchor.Value);
+                if (a != (int)anchor.Value) { anchor.Value = (CaptureAnchor)a; C.SmartPreviewDirty(0f); }
+                y += rowH + Kit.S(4);
+            }
+            if (PoseBrowserNextConfig.SmartCaptureFormat is { } format)
+            {
+                var names = PoseBrowserNextConfig.FormatNames;
+                int cur = System.Math.Max(0, System.Array.IndexOf(names, format.Value));
+                int f = ScTabs(left, y, rowH, "Format", names, cur);
+                if (f != cur) { format.Value = names[f]; C.SmartPreviewDirty(0f); }
+                y += rowH + Kit.S(4);
+            }
+            y = ScSlider(left, y, rowH, PoseBrowserNextConfig.SmartCaptureSideAngle, "Side angle: {0}°", -180f, 180f, 5f, 1f);
+            y = ScSlider(left, y, rowH, PoseBrowserNextConfig.SmartCapturePitch, "From above: {0}°", -90f, 90f, 5f, 1f);
             y = ScSlider(left, y, rowH, PoseBrowserNextConfig.SmartCaptureMargin, "Margin: {0} %", 0f, 0.2f, 0.01f, 100f);
+            y = ScSlider(left, y, rowH, PoseBrowserNextConfig.SmartCaptureZoom, "Zoom: {0:0.0}×", 1f, 4f, 0.1f, 1f, whole: false);
             if (PoseBrowserConfig.AutoCaptureDelaySeconds is { } delay)
             {
                 float lw = Kit.S(150);
@@ -146,6 +161,16 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 C.EndSmartPreview(true);
                 return -1;
             }
+            float bw3 = Kit.S(124);
+            Rect one = new Rect(body.x, ok.y, bw3, rowH);
+            Rect manual = new Rect(one.xMax + Kit.S(6), ok.y, bw3, rowH);
+            bool canShoot = C.SmartPreviewActive && !C.SmartPreviewBusy && plan.Jobs.Count > 0;
+            if (Widgets.Button(one, "Capture this", "camera", enabled: canShoot,
+                    tooltip: "Capture only the shot in the preview with these settings, then show the next one"))
+                C.CapturePreviewShot();
+            if (Widgets.Button(manual, "Manual…", "square-dashed", enabled: canShoot,
+                    tooltip: "Frame and capture the shots yourself with the Studio camera, starting at the one in the preview"))
+                C.BeginManualCapture();
             if (Widgets.Button(ok, "Start", "camera", ButtonKind.Primary, enabled: n > 0))
             {
                 bool loadItem = _scMainItem;
@@ -165,11 +190,12 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         }
 
         private float ScSlider(Rect area, float y, float rowH, BepInEx.Configuration.ConfigEntry<float>? entry, string label,
-            float min, float max, float step, float shown)
+            float min, float max, float step, float shown, bool whole = true)
         {
             if (entry == null) return y;
             float lw = Kit.S(150);
-            Widgets.Label(new Rect(area.x, y, lw, rowH), string.Format(label, Mathf.RoundToInt(entry.Value * shown)), small: true);
+            string text = whole ? string.Format(label, Mathf.RoundToInt(entry.Value * shown)) : string.Format(label, entry.Value * shown);
+            Widgets.Label(new Rect(area.x, y, lw, rowH), text, small: true);
             float nv = Mathf.Round(Widgets.Slider(new Rect(area.x + lw + Kit.S(4), y, area.width - lw - Kit.S(4), rowH), entry.Value, min, max) / step) * step;
             if (Mathf.Abs(nv - entry.Value) > step * 0.01f)
             {
@@ -177,6 +203,14 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 C.SmartPreviewDirty();
             }
             return y + rowH + Kit.S(4);
+        }
+
+        /// <summary>Label + segmented control on one row; returns the selected index.</summary>
+        private static int ScTabs(Rect area, float y, float rowH, string label, string[] options, int selected)
+        {
+            float lw = Kit.S(150);
+            Widgets.Label(new Rect(area.x, y, lw, rowH), label, small: true);
+            return Widgets.Tabs(new Rect(area.x + lw + Kit.S(4), y, area.width - lw - Kit.S(4), rowH), options, selected);
         }
     }
 }

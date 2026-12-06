@@ -74,6 +74,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         }
         private Inspector _inspector = null!;
         internal Dialogs Dialogs = null!;
+        private ManualCaptureOverlay? _manualOverlay;
 
         private float _hiddenSince = -1f;
         private bool _started;
@@ -120,6 +121,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             {
                 _hiddenSince = Time.realtimeSinceStartup;
                 if (HelpMode) CloseHelp();
+                C?.EndManualCapture();
                 if (C != null)
                 {
                     SaveRect();
@@ -215,6 +217,12 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             ApplyStyle();
             if (_inspector.FloatingStashOpen) _inspector.DrawFloatingStash();
             if (!isVisible) return;
+            if (C.ManualCaptureActive)
+            {
+                // window and dialog step aside; the dialog comes back when the manual capture ends
+                (_manualOverlay ??= new ManualCaptureOverlay(C)).Draw();
+                return;
+            }
             if (C.SmartCaptureActive)
             {
                 // the window steps aside so the scene is visible; only the progress panel is drawn

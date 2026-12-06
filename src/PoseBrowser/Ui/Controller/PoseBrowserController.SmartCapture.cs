@@ -291,7 +291,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         private void StartSmartCapture(ISet<CaptureClass> chosen, bool loadMainItem, IReadOnlyList<int>? only, ISet<string>? expand, string pre)
         {
-            if (SmartCaptureActive || _thumbCapture.IsActive) { Message(pre + "A capture is already running."); return; }
+            if (SmartCaptureActive || _thumbCapture.IsActive || ManualCaptureActive) { Message(pre + "A capture is already running."); return; }
             var jobs = ResolveJobs(chosen, out int skipped, only, expand);
             if (jobs.Count == 0 && only != null)
             {
@@ -622,6 +622,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         {
             var p = _preview;
             if (p == null) return;
+            if (_manual != null && _manual.P == p) EndManualCapture();
             _preview = null;
             p.Token++;
             if (p.Routine != null)
@@ -645,13 +646,25 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         {
             var p = _preview;
             if (p == null) return;
+            if (ManualCaptureActive) { ManualTick(now); return; } // the dialog is hidden underneath the manual capture
             if (Time.frameCount - _previewHeartbeat > 30) { EndSmartPreview(true); return; } // dialog gone
             if (p.DueAt < 0 || now < p.DueAt || SmartPreviewBusy) return;
             p.DueAt = -1f;
             p.Routine = Host.StartCoroutine(PreviewRender(p, ++p.Token));
         }
 
-        private IEnumerator PreviewRender(PreviewState p, int token)
+        /// <summary>„Capture this“: takes the shot of the preview with the current settings (marked as auto-captured),
+        /// keeps the dialog open and moves the preview to the next shot.</summary>
+        public void CapturePreviewShot()
+        {
+            var p = _preview;
+            if (p == null || SmartPreviewBusy || p.Jobs.Count == 0) return;
+            p.DueAt = -1f;
+            p.Routine = Host.StartCoroutine(PreviewRender(p, ++p.Token, commit: true));
+        }
+
+        /// <param name="commit">Save the shot (full size, marked) and step to the next one.</param>
+        private IEnumerator PreviewRender(PreviewState p, int token, bool commit = false)
         {
             if (p.Jobs.Count == 0) { SmartPreviewCaption = "Nothing to capture"; yield break; }
             SmartPreviewBusy = true;
@@ -675,9 +688,18 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 SetupShot(sj, p.Shot, p.JobChars, p.Snap);
                 yield return null;
                 var res = new ShotResult();
-                IEnumerator shoot = ShotRoutine(p.JobChars, Math.Max(0, sj.MemberOf(p.Shot)), sj.IsGroupImage(p.Shot), p.Extra, 0, 512, res, p.Snap);
+                IEnumerator shoot = ShotRoutine(p.JobChars, Math.Max(0, sj.MemberOf(p.Shot)), sj.IsGroupImage(p.Shot), p.Extra,
+                    commit ? SmartGeneration : 0, commit ? PoseBrowserConfig.ThumbnailLongSide : 512, res, p.Snap);
                 while (shoot.MoveNext()) yield return shoot.Current;
                 if (_preview != p || p.Token != token) yield break;
+                if (commit && res.Png != null)
+                {
+                    var summary = new SmartSummary();
+                    if (sj.IsGroupImage(p.Shot)) WriteGroupImage(sj.Job.GroupId!, res.Png, summary);
+                    else CommitSmart(sj.Items[Math.Max(0, sj.MemberOf(p.Shot))], res.Png, summary);
+                    if (summary.Failed > 0) Message("Not saved: " + string.Join("; ", summary.Lines), warn: true);
+                    else Message("Captured: " + sj.ShotName(p.Shot));
+                }
                 if (res.Png != null)
                 {
                     if (SmartPreviewImage == null) SmartPreviewImage = new Texture2D(2, 2, TextureFormat.RGB24, false);
@@ -687,6 +709,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 SmartPreviewCaption = res.Png != null
                     ? $"{index}/{all} · {sj.ShotName(p.Shot)}"
                     : sj.ShotName(p.Shot) + ": " + res.Error;
+                if (commit && res.Png != null) SmartPreviewStep(1);
+                else if (commit) Message("Not captured: " + sj.ShotName(p.Shot) + ": " + res.Error, warn: true);
             }
             finally
             {
@@ -747,6 +771,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         public void SmartPreviewStep(int delta) { }
         public void SmartPreviewDirty(float delay = 0.25f) { }
         public void EndSmartPreview(bool restore) { }
+        public void CapturePreviewShot() { }
 #endif
     }
 }
