@@ -4,7 +4,11 @@ using HS2SandboxPlugin.PoseBrowserNext.Model.Suggest;
 
 namespace HS2SandboxPlugin.PoseBrowserNext.Model.Capture
 {
-    /// <summary>One character as the view chooser sees it (world space).</summary>
+    /// <summary>Body part the camera is turned to and that stays in the image when zooming (spec v3).</summary>
+    public enum CaptureAnchor { Head, Chest, Hips }
+
+    /// <summary>One character as the view chooser sees it (world space). <see cref="HeadForward"/>/<see cref="HeadUp"/>
+    /// are the axes of the anchor bone (the head by default).</summary>
     public sealed class FigureView
     {
         public V3 Head, HeadForward, Pelvis;

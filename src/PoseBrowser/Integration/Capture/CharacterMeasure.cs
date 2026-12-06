@@ -66,17 +66,29 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Integration.Capture
             return list;
         }
 
-        public static FigureView View(OCIChar oci, float weight)
+        /// <summary>Index in <see cref="Table"/> of the anchor's bone.</summary>
+        private static int AnchorBone(CaptureAnchor a) => a == CaptureAnchor.Chest ? 2 : a == CaptureAnchor.Hips ? 3 : 0;
+
+        /// <summary>The anchor's measured sphere; null when the bone is missing.</summary>
+        public static Sphere? AnchorSphere(OCIChar oci, CaptureAnchor anchor)
         {
             var b = Bones(oci);
-            Transform? head = b[0], pelvis = b[3];
+            int i = AnchorBone(anchor);
+            return b[i] != null ? new Sphere(V(b[i]!.position), Table[i].R * Unit(b)) : (Sphere?)null;
+        }
+
+        /// <param name="anchor">Whose axes give the facing (head = where the face looks).</param>
+        public static FigureView View(OCIChar oci, float weight, CaptureAnchor anchor = CaptureAnchor.Head)
+        {
+            var b = Bones(oci);
+            Transform? head = b[0], pelvis = b[3], facing = b[AnchorBone(anchor)] ?? head;
             Transform? body = oci.charInfo != null ? oci.charInfo.transform : null;
             Vector3 basePos = body != null ? body.position : Vector3.zero;
             return new FigureView
             {
                 Head = V(head != null ? head.position : basePos + Vector3.up * 1.5f),
-                HeadForward = V(head != null ? head.forward : body != null ? body.forward : Vector3.forward),
-                HeadUp = V(head != null ? head.up : Vector3.up),
+                HeadForward = V(facing != null ? facing.forward : body != null ? body.forward : Vector3.forward),
+                HeadUp = V(facing != null ? facing.up : Vector3.up),
                 Pelvis = V(pelvis != null ? pelvis.position : basePos + Vector3.up * 0.9f),
                 Weight = weight
             };

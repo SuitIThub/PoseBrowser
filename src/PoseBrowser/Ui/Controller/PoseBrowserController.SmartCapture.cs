@@ -212,6 +212,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             public int Shots => Job.IsGroup ? Items.Count + 1 : 1;
             /// <summary>Shot index → focus member (-1 = group image).</summary>
             public int MemberOf(int shot) => Job.IsGroup ? shot - 1 : 0;
+            public bool IsGroupImage(int shot) => Job.IsGroup && shot == 0;
             public string ShotName(int shot) => Job.IsGroup ? (shot == 0 ? Name : Name + " · " + Names[shot - 1]) : Name;
         }
 
@@ -380,7 +381,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                         while (wait.MoveNext()) yield return wait.Current;
                         if (_smartCancel) break;
                         var res = new ShotResult();
-                        IEnumerator shoot = ShotRoutine(jobChars, Math.Max(0, sj.MemberOf(shot)), extra, gen, PoseBrowserConfig.ThumbnailLongSide, res, snap);
+                        IEnumerator shoot = ShotRoutine(jobChars, Math.Max(0, sj.MemberOf(shot)), sj.IsGroupImage(shot), extra, gen, PoseBrowserConfig.ThumbnailLongSide, res, snap);
                         while (shoot.MoveNext()) yield return shoot.Current;
                         if (res.Png != null)
                         {
@@ -437,11 +438,11 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
         private static bool EyesToCamera => PoseBrowserNextConfig.SmartCaptureEyesToCamera?.Value ?? true;
 
         /// <summary>Measure → frame → (eyes to the capture camera, let them settle) → render. Used by run and preview.</summary>
-        private IEnumerator ShotRoutine(List<OCIChar> chars, int focus, Sphere? extra, int gen, int longSide, ShotResult res, SceneSnapshot snap)
+        private IEnumerator ShotRoutine(List<OCIChar> chars, int focus, bool groupImage, Sphere? extra, int gen, int longSide, ShotResult res, SceneSnapshot snap)
         {
             yield return new WaitForEndOfFrame();
             FrameResult? frame = null;
-            try { frame = ComputeFrame(chars, focus, extra); }
+            try { frame = ComputeFrame(chars, focus, extra, groupImage); }
             catch (Exception ex) { res.Error = ex.Message; }
             if (frame == null) yield break;
             if (EyesToCamera)
@@ -479,23 +480,29 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             catch (Exception ex) { res.Error = ex.Message; }
         }
 
-        private static FrameResult ComputeFrame(List<OCIChar> chars, int focus, Sphere? extra)
+        /// <param name="groupImage">The whole group: zoom keeps every character's anchor in the image.</param>
+        private static FrameResult ComputeFrame(List<OCIChar> chars, int focus, Sphere? extra, bool groupImage)
         {
             var cam = Camera.main;
             if (cam == null) throw new InvalidOperationException("no camera");
+            var anchor = PoseBrowserNextConfig.SmartCaptureAnchor?.Value ?? CaptureAnchor.Head;
             var spheres = new List<Sphere>();
             var views = new List<FigureView>();
+            var anchors = new List<Sphere>();
             for (int i = 0; i < chars.Count; i++)
             {
                 spheres.AddRange(CharacterMeasure.Spheres(chars[i]));
-                views.Add(CharacterMeasure.View(chars[i], 1f));
+                views.Add(CharacterMeasure.View(chars[i], 1f, anchor));
+                if (groupImage || i == focus)
+                    if (CharacterMeasure.AnchorSphere(chars[i], anchor) is { } a) anchors.Add(a);
             }
             if (extra != null) spheres.Add(extra.Value);
             float floor = spheres.Min(s => s.C.Y - s.R);
+            float margin = PoseBrowserNextConfig.SmartCaptureMargin?.Value ?? 0.05f;
             var view = ViewDirection.Choose(views, focus,
                 PoseBrowserNextConfig.SmartCaptureSideAngle?.Value ?? 30f, PoseBrowserNextConfig.SmartCapturePitch?.Value ?? 15f);
-            return FrameSolver.Solve(spheres, view.YawDeg, view.PitchDeg, cam.fieldOfView,
-                PoseBrowserNextConfig.SmartCaptureMargin?.Value ?? 0.05f, floor);
+            var frame = FrameSolver.Solve(spheres, view.YawDeg, view.PitchDeg, cam.fieldOfView, margin, floor, PoseBrowserNextConfig.FixedFormat);
+            return FrameSolver.Zoom(frame, anchors, PoseBrowserNextConfig.SmartCaptureZoom?.Value ?? 1f, margin);
         }
 
         private static string Progress(int done, int total, string name, int groupNo, int groupCount) =>
@@ -668,7 +675,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 SetupShot(sj, p.Shot, p.JobChars, p.Snap);
                 yield return null;
                 var res = new ShotResult();
-                IEnumerator shoot = ShotRoutine(p.JobChars, Math.Max(0, sj.MemberOf(p.Shot)), p.Extra, 0, 512, res, p.Snap);
+                IEnumerator shoot = ShotRoutine(p.JobChars, Math.Max(0, sj.MemberOf(p.Shot)), sj.IsGroupImage(p.Shot), p.Extra, 0, 512, res, p.Snap);
                 while (shoot.MoveNext()) yield return shoot.Current;
                 if (_preview != p || p.Token != token) yield break;
                 if (res.Png != null)

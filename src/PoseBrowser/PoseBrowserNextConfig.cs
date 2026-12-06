@@ -20,7 +20,21 @@ namespace HS2SandboxPlugin.PoseBrowserNext
         public static ConfigEntry<bool>? SmartCaptureLoadMainItem;
         public static ConfigEntry<int>? SmartCaptureGeneration;
         public static ConfigEntry<bool>? SmartCaptureEyesToCamera;
+        public static ConfigEntry<Model.Capture.CaptureAnchor>? SmartCaptureAnchor;
+        public static ConfigEntry<string>? SmartCaptureFormat;
+        public static ConfigEntry<float>? SmartCaptureZoom;
         public static ConfigEntry<bool>? CheckForUpdates;
+
+        /// <summary>Values of <see cref="SmartCaptureFormat"/>, in the order the dialogs show them.</summary>
+        public static readonly string[] FormatNames = { "Auto", "16:9", "1:1", "9:16" };
+
+        /// <summary>The fixed format of <see cref="SmartCaptureFormat"/>; null = Auto.</summary>
+        public static Model.Capture.CaptureFormat? FixedFormat => FormatOf(SmartCaptureFormat?.Value);
+
+        public static Model.Capture.CaptureFormat? FormatOf(string? name) =>
+            name == "16:9" ? Model.Capture.CaptureFormat.Landscape16x9 :
+            name == "1:1" ? Model.Capture.CaptureFormat.Square :
+            name == "9:16" ? Model.Capture.CaptureFormat.Portrait9x16 : (Model.Capture.CaptureFormat?)null;
 
         public static void Register(ConfigFile cfg)
         {
@@ -41,11 +55,18 @@ namespace HS2SandboxPlugin.PoseBrowserNext
                 "Show the English translation instead of the original name (the original stays in the tooltip and inspector).");
             const string sc = "Pose Browser Next / Smart capture";
             SmartCaptureSideAngle = cfg.Bind(sc, "Side angle", 30f,
-                new ConfigDescription("Degrees the automatic camera turns away from straight-on to the face.", new AcceptableValueRange<float>(0f, 90f)));
+                new ConfigDescription("Degrees the automatic camera turns away from straight-on to the anchor (positive: the side that shows the face, negative: the other side, 180: from behind).",
+                    new AcceptableValueRange<float>(-180f, 180f)));
             SmartCapturePitch = cfg.Bind(sc, "Look from above", 15f,
-                new ConfigDescription("Degrees the automatic camera looks down at the character.", new AcceptableValueRange<float>(0f, 45f)));
+                new ConfigDescription("Degrees the automatic camera looks down at the character (negative: from below).", new AcceptableValueRange<float>(-90f, 90f)));
             SmartCaptureMargin = cfg.Bind(sc, "Margin", 0.05f,
                 new ConfigDescription("Free border around the character, as a share of the image.", new AcceptableValueRange<float>(0f, 0.2f)));
+            SmartCaptureAnchor = cfg.Bind(sc, "Anchor", Model.Capture.CaptureAnchor.Head,
+                "Body part the camera turns to, and that stays in the image when zooming in.");
+            SmartCaptureFormat = cfg.Bind(sc, "Format", "Auto",
+                new ConfigDescription("Image format: Auto picks the one the character fills most.", new AcceptableValueList<string>(FormatNames)));
+            SmartCaptureZoom = cfg.Bind(sc, "Zoom", 1f,
+                new ConfigDescription("1 = the whole character; more zooms in around the anchor.", new AcceptableValueRange<float>(1f, 4f)));
             SmartCaptureLoadMainItem = cfg.Bind(sc, "Load main item", true,
                 "Single poses: load the pose's main item (e.g. a chair) for its thumbnail, then remove it again.");
             SmartCaptureEyesToCamera = cfg.Bind(sc, "Eyes look at the camera", true,
