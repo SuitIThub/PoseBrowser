@@ -120,3 +120,13 @@ und Bilder ganz von Hand mit der Spielkamera machen.
 - Aufteilung der reinen Rechnungen (Zoom um Fixpunkt, Auto-Ratio, Seitenwinkel mit Vorzeichen) in `Model/Capture` mit
   Unit-Tests; UI und Unity-Teile unter `Ui/` bzw. `Integration/Capture`.
 - Handbuch-Abschnitt zu Smart Capture aktualisieren.
+
+## Nachtrag aus der Umsetzung (2026-12-06)
+- **Seitenwinkel-Vorzeichen:** positiv = die Seite, die das Fokus-Gesicht zur Kamera dreht (wie bisher automatisch
+  gewählt), negativ = die andere Seite, ±180 = von hinten. Statt „positiv = linke Seite des Charakters“, damit der
+  Standard (30°) bei Paaren unverändert bleibt.
+- **Ausschnitt-Render:** Zoom und manueller Rahmen werden als gezielte Kamera gerendert (gleiche Position, Blick auf die
+  Ausschnittsmitte, engeres FOV), nicht über eine Off-Center-Projektionsmatrix: PPv2 setzt die Projektionsmatrix in
+  `OnPreCull` zurück. Folge: minimale perspektivische Abweichung zum exakten Ausschnitt am Bildrand.
+- **Manuelle Runde:** läuft ab dem Vorschau-Shot einmal durch alle Shots (auch die davor) und endet wieder am Start.
+- **Offen:** Vorwärtsachse von `cf_J_Spine03`/`cf_J_Kosi01` im Spiel prüfen.

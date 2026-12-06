@@ -229,15 +229,25 @@ It works on the **selected poses or groups** of the current view; with nothing s
 1. **Plan** — how many images, poses and groups; entries that cannot be captured with the selected characters are skipped (hover the Capture button to see why).
 2. **What to capture** — poses without image (*.dat*), poses with an old or own image, poses that were already auto-captured.
 3. **Load main item** — single poses get their main item for the picture (see Items).
-4. **Camera** — side angle, look from above, free margin around the character.
+4. **Camera** — **anchor** (head, chest or hips: the body part the camera turns to), **format** (Auto picks the one the character fills most, or a fixed 16:9, 1:1 or 9:16), side angle (−180° to 180°: positive shows the face side, negative the other side, 180° is from behind), look from above (negative: from below), free margin and **zoom**. At zoom 1.0× the whole character is in the image; zooming in keeps the anchor in the image and lets the rest grow out of it — with the head as anchor the body leaves at the bottom, with the chest at the top and bottom.
 5. **Wait per shot** — time for hair and clothes to settle; 1.5 s is recommended.
 6. **Eyes look at the camera** — only the eyes turn to the capture camera; the head stays as the pose has it.
 7. **Live preview** — exactly the image that will be taken.
 8. **Browse** through the shots of the plan.
-9. **Start**.
+9. **Capture this** — takes only the shot in the preview with these settings and shows the next one; the dialog stays open, so every pose can get its own settings.
+10. **Manual…** — frame the shots yourself (see below).
+11. **Start** — captures the whole plan automatically.
 
 ![capture_progress.jpg]
 While it runs the window steps aside; a small panel shows progress, the last image, **Pause** and **Cancel** (Esc). Afterwards the scene is put back exactly: camera, poses, positions, visibility, colours, eyes.
+
+## Manual capture
+**Manual…** hides the window and the dialog. The shot from the preview is set up and the Studio camera is placed where Smart Capture would put it; from there you steer the camera as usual. A frame shows what will be saved:
+- **Format** — Auto (follows the character on the screen), 16:9, 1:1 or 9:16.
+- **Auto-scale** — the frame follows the character. Drag a **corner** to resize it (the ratio stays) or the **border** to move it; that turns auto-scale off.
+- **Capture** saves the image and goes straight to the next shot; **Skip** goes on without an image; **Cancel** (Esc) returns to the dialog. After the last shot the dialog comes back as well.
+
+Manual images carry no mark: they count as own images, so an automatic run only replaces them when *poses with an old or own image* is ticked.
 
 ## Groups
 A group needs as many selected characters as it has members (more are fine). It gets its group image plus one image per member with the partners as see-through silhouettes.
