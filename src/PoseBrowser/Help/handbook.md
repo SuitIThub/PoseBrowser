@@ -8,7 +8,7 @@ Open it with the **mannequin button** in Studio's left toolbar. The window remem
 2. **Character tabs** — the characters currently selected in Studio. The highlighted tab is the character whose filter set is shown (see Search & filters).
 3. **Window buttons** — undo / redo the last pose change, show or hide the filter and inspector columns, this handbook (?), minimize to the floating logo, the main menu (…), close.
 4. **Filter column** — search, presets, tag filters, view options and the folder tree.
-5. **Gallery bar** — number of poses in view, previous / next pose, zoom.
+5. **Gallery bar** — number of poses in view, save a new pose, select all / invert / none, previous / next pose, zoom.
 6. **Gallery** — the poses in view, in their real image format. Group cards hold several poses.
 7. **Inspector** — details and actions for the selection, plus the History (with the stash), Items, Chars and Plugins tabs.
 
@@ -23,9 +23,10 @@ The gallery shows the poses of the current folder and filters, row by row, each 
 ![gallery.jpg]
 1. **Selected poses** — a red frame and a check mark.
 2. **Count** — poses in view and how many are selected.
-3. **Previous / next pose** — steps through the view in order and applies the pose to the selected characters.
-4. **Zoom** — makes the rows taller or shorter; Ctrl + mouse wheel over the gallery does the same.
-5. **Inspector** — with several poses selected it offers actions for all of them.
+3. **Select all / invert / none** — work on what the gallery shows (see Selecting many below).
+4. **Previous / next pose** — steps through the view in order and applies the pose to the selected characters.
+5. **Zoom** — makes the rows taller or shorter; Ctrl + mouse wheel over the gallery does the same.
+6. **Inspector** — with several poses selected it offers actions for all of them.
 
 ## Mouse
 - **Click** a pose: select it and apply it to the characters selected in Studio.
@@ -259,7 +260,12 @@ Every automatic image carries an invisible mark in the PNG, so the browser knows
 
 # files | Saving & managing poses
 ## Save a new pose
-Click the **save** button in the gallery bar (left of the selection buttons) or use main menu → **Save new pose…**, then enter a name. The pose of every selected character is saved into the current folder (one file per character) and gets its thumbnail by Smart Capture.
+Select the character in Studio and open the folder the pose should go to.
+
+![save_pose.jpg]
+1. **Save** — the button in the gallery bar (also main menu → **Save new pose…**).
+2. **Name** — the name of the new pose.
+3. **OK** — saves the pose of every selected character into the current folder (one file per character); Smart Capture takes the thumbnail.
 
 ## Update a pose
 Inspector → **Update**: overwrites the pose file with the current pose of the first selected character — with or without a new image.
