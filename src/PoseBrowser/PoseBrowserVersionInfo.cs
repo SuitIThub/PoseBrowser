@@ -7,19 +7,19 @@ namespace HS2SandboxPlugin
     public static class PoseBrowserVersionInfo
     {
 #if KKS
-        public const string Version = "6.0.5";
+        public const string Version = "6.1.0";
         public const string StandaloneDllAssetName = "KKSSandbox.PoseBrowser.dll";
         public const string UpdateCheckUserAgent = "KKSSandbox-PoseBrowser-UpdateCheck";
 #elif KK
-        public const string Version = "6.0.5";
+        public const string Version = "6.1.0";
         public const string StandaloneDllAssetName = "KKSandbox.PoseBrowser.dll";
         public const string UpdateCheckUserAgent = "KKSandbox-PoseBrowser-UpdateCheck";
 #elif HS2
-        public const string Version = "6.0.5";
+        public const string Version = "6.1.0";
         public const string StandaloneDllAssetName = "HS2Sandbox.PoseBrowser.dll";
         public const string UpdateCheckUserAgent = "HS2Sandbox-PoseBrowser-UpdateCheck";
 #else
-        public const string Version = "6.0.5";
+        public const string Version = "6.1.0";
         public const string StandaloneDllAssetName = "AISandbox.PoseBrowser.dll";
         public const string UpdateCheckUserAgent = "AISandbox-PoseBrowser-UpdateCheck";
 #endif
