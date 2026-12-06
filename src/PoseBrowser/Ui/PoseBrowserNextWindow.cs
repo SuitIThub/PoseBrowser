@@ -219,8 +219,12 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             if (!isVisible) return;
             if (C.ManualCaptureActive)
             {
-                // window and dialog step aside; the dialog comes back when the manual capture ends
-                (_manualOverlay ??= new ManualCaptureOverlay(C)).Draw();
+                // window and dialog step aside; the dialog comes back when the manual capture ends. The dialog is still
+                // open (Menus.ModalOpen), so the overlay draws as the modal: otherwise every button ignores the pointer.
+                bool modalDrawing = Menus.ModalDrawing;
+                Menus.ModalDrawing = true;
+                try { (_manualOverlay ??= new ManualCaptureOverlay(C)).Draw(); }
+                finally { Menus.ModalDrawing = modalDrawing; }
                 return;
             }
             if (C.SmartCaptureActive)
