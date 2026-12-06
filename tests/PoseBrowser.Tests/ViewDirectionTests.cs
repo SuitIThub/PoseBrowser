@@ -39,6 +39,43 @@ namespace PoseBrowser.Tests
         }
 
         [Fact]
+        public void Negative_side_angle_goes_to_other_side()
+        {
+            var figs = new List<FigureView> { Fig(V3.Zero, new V3(0, 0, 1)) };
+            var plus = ViewDirection.Choose(figs, 0, 30, 15);
+            var minus = ViewDirection.Choose(figs, 0, -30, 15);
+            Assert.InRange(YawDelta(minus.YawDeg, 180), 30 - 1e-3, 30 + 1e-3);
+            Assert.InRange(YawDelta(plus.YawDeg, minus.YawDeg), 60 - 1e-3, 60 + 1e-3);
+        }
+
+        [Fact]
+        public void Negative_side_angle_in_facing_pair_turns_away_from_focus_face()
+        {
+            var figs = new List<FigureView> { Fig(new V3(-0.4f, 0, 0), new V3(1, 0, 0)), Fig(new V3(0.4f, 0, 0), new V3(-1, 0, 0)) };
+            var plus = ViewDirection.Choose(figs, 0, 30, 15);
+            var minus = ViewDirection.Choose(figs, 0, -30, 15);
+            V3 facing = new V3(1, 0, 0);
+            Assert.True(V3.Dot(ToCamera(minus), facing) < V3.Dot(ToCamera(plus), facing) - 0.1f,
+                $"-30 should show less of the focus face: +{ToCamera(plus)} -{ToCamera(minus)}");
+        }
+
+        [Fact]
+        public void Side_180_is_from_behind()
+        {
+            var v = ViewDirection.Choose(new List<FigureView> { Fig(V3.Zero, new V3(0, 0, 1)) }, 0, 180, 15);
+            Assert.True(ToCamera(v).Z < -0.99f, "camera should be behind (-Z): " + ToCamera(v));
+            Assert.False(float.IsNaN(v.YawDeg));
+        }
+
+        [Fact]
+        public void Pitch_is_clamped()
+        {
+            var prone = new FigureView { HeadForward = new V3(0, -1, 0.05f), Pelvis = new V3(0, 0.2f, 0), Head = new V3(0, 0.2f, 0.7f), Weight = 1 };
+            Assert.InRange(ViewDirection.Choose(new List<FigureView> { prone }, 0, 0, 80).PitchDeg, -89f, 89f);
+            Assert.InRange(ViewDirection.Choose(new List<FigureView> { Fig(V3.Zero, new V3(0, 0, 1)) }, 0, 0, -90).PitchDeg, -89f, 89f);
+        }
+
+        [Fact]
         public void Back_turned_figure_still_frontal()
         {
             var v = ViewDirection.Choose(new List<FigureView> { Fig(V3.Zero, new V3(0, 0, -1)) }, 0, 0, 15);

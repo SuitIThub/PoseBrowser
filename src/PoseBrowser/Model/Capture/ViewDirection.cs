@@ -33,7 +33,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Capture
     /// focus figure's face always. Prone/supine faces fall back to the pelvis→head direction with a steeper pitch.</summary>
     public static class ViewDirection
     {
-        private const float MinHorizontal = 0.35f, SteepExtraPitch = 25f, FocusWeight = 3f, Visible = -1e-3f;
+        private const float MinHorizontal = 0.35f, SteepExtraPitch = 25f, FocusWeight = 3f, Visible = -1e-3f, MaxPitch = 89f;
 
         public static ViewChoice Choose(IReadOnlyList<FigureView> figs, int focus, float sideAngleDeg, float basePitchDeg)
         {
@@ -93,12 +93,15 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model.Capture
                 }
             }
 
-            // the side offset goes to the side that keeps the focus face turned to the camera
-            float camPos = bestYaw + sideAngleDeg;
-            if (facing[focus].Length > 0.5f && V3.Dot(facing[focus], Dir(bestYaw - sideAngleDeg)) > V3.Dot(facing[focus], Dir(camPos)) + 1e-4f)
-                camPos = bestYaw - sideAngleDeg;
-            float viewYaw = Norm(camPos + 180f);
-            return new ViewChoice(viewYaw, basePitchDeg + (focusSteep ? SteepExtraPitch : 0f), focusSteep);
+            // a positive side offset goes to the side that keeps the focus face turned to the camera, a negative one
+            // to the other side (full range −180…180: 180 = from behind)
+            float side = Math.Max(-180f, Math.Min(180f, sideAngleDeg)), abs = Math.Abs(side);
+            float pref = 1f;
+            if (facing[focus].Length > 0.5f && V3.Dot(facing[focus], Dir(bestYaw - abs)) > V3.Dot(facing[focus], Dir(bestYaw + abs)) + 1e-4f)
+                pref = -1f;
+            float viewYaw = Norm(bestYaw + pref * side + 180f);
+            float pitch = Math.Max(-MaxPitch, Math.Min(MaxPitch, basePitchDeg + (focusSteep ? SteepExtraPitch : 0f)));
+            return new ViewChoice(viewYaw, pitch, focusSteep);
         }
 
         private static V3 Dir(float yawDeg)
