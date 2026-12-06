@@ -17,16 +17,84 @@ namespace PoseBrowser.Tests
         /// <summary>Every sphere fully inside the four side planes of the frame (full fov, no margin).</summary>
         internal static void AssertInside(FrameResult f, IEnumerable<Sphere> spheres, float vFov)
         {
+            foreach (var s in spheres)
+                Assert.True(Inside(f, s, vFov), $"out: {s.C} r{s.R}");
+        }
+
+        /// <summary>Sphere fully inside the four side planes of the frame.</summary>
+        internal static bool Inside(FrameResult f, Sphere s, float vFov)
+        {
             V3 fw = f.Rotation.Rotate(V3.Forward), rt = f.Rotation.Rotate(V3.Right), up = f.Rotation.Rotate(V3.Up);
             float tv = (float)Math.Tan(vFov * Math.PI / 360.0);
             float th = tv * CaptureFormats.Aspect(f.Format);
-            foreach (var s in spheres)
-            {
-                V3 d = s.C - f.Position;
-                float x = V3.Dot(d, rt), y = V3.Dot(d, up), z = V3.Dot(d, fw);
-                Assert.True((z * th - Math.Abs(x)) / Math.Sqrt(1 + th * th) >= s.R - 1e-3, $"x out: {s.C} r{s.R}");
-                Assert.True((z * tv - Math.Abs(y)) / Math.Sqrt(1 + tv * tv) >= s.R - 1e-3, $"y out: {s.C} r{s.R}");
-            }
+            V3 d = s.C - f.Position;
+            float x = V3.Dot(d, rt), y = V3.Dot(d, up), z = V3.Dot(d, fw);
+            return (z * th - Math.Abs(x)) / Math.Sqrt(1 + th * th) >= s.R - 1e-3 &&
+                   (z * tv - Math.Abs(y)) / Math.Sqrt(1 + tv * tv) >= s.R - 1e-3;
+        }
+
+        private static List<Sphere> Standing() => Line(new V3(0, 0, 0), new V3(0, 1.7f, 0), 18, 0.1f);
+
+        [Fact]
+        public void Fixed_format_is_used()
+        {
+            var s = Standing();
+            var f = FrameSolver.Solve(s, 0, 0, Fov, 0.05f, -10, CaptureFormat.Landscape16x9);
+            Assert.Equal(CaptureFormat.Landscape16x9, f.Format);
+            AssertInside(f, s, Fov);
+        }
+
+        [Fact]
+        public void Zoom_one_is_identity()
+        {
+            var s = Standing();
+            var f = FrameSolver.Solve(s, 0, 15, Fov, 0.05f, -10);
+            Assert.Same(f, FrameSolver.Zoom(f, new[] { s[s.Count - 1] }, 1f, 0.05f));
+            Assert.Same(f, FrameSolver.Zoom(f, new Sphere[0], 3f, 0.05f));
+        }
+
+        [Fact]
+        public void Zoom_keeps_head_and_drops_feet()
+        {
+            var s = Standing();
+            var f = FrameSolver.Solve(s, 0, 15, Fov, 0.05f, -10);
+            var head = s[s.Count - 1];
+            var z = FrameSolver.Zoom(f, new[] { head }, 3f, 0.05f);
+            Assert.True(Inside(z, head, z.VFov), "head left the frame");
+            Assert.False(Inside(z, s[0], z.VFov), "feet still in the frame");
+            Assert.Equal(f.Format, z.Format);
+            Assert.Equal(f.Position, z.Position);
+        }
+
+        [Fact]
+        public void Zoom_chest_grows_both_ways()
+        {
+            var s = Standing();
+            var f = FrameSolver.Solve(s, 0, 0, Fov, 0.05f, -10);
+            var chest = s[s.Count / 2];
+            var z = FrameSolver.Zoom(f, new[] { chest }, 2.5f, 0.05f);
+            Assert.True(Inside(z, chest, z.VFov), "chest left the frame");
+            Assert.False(Inside(z, s[0], z.VFov), "feet still in");
+            Assert.False(Inside(z, s[s.Count - 1], z.VFov), "head still in");
+        }
+
+        [Fact]
+        public void Zoom_is_not_capped_at_edge()
+        {
+            var s = Standing();
+            var f = FrameSolver.Solve(s, 0, 15, Fov, 0.05f, -10);
+            var z = FrameSolver.Zoom(f, new[] { s[s.Count - 1] }, 3f, 0.05f);
+            Assert.True(z.VFov <= f.VFov / 2.5f, $"zoom capped: {z.VFov} vs {f.VFov}");
+        }
+
+        [Fact]
+        public void Zoom_is_limited_by_anchor_size()
+        {
+            var s = Standing();
+            var f = FrameSolver.Solve(s, 0, 0, Fov, 0.05f, -10);
+            var big = new Sphere(new V3(0, 1.2f, 0), 0.4f);
+            var z = FrameSolver.Zoom(f, new[] { big }, 4f, 0.05f);
+            Assert.True(Inside(z, big, z.VFov), "anchor cut by a zoom past its size");
         }
 
         [Fact]
