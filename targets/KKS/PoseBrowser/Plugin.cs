@@ -24,6 +24,12 @@ namespace HS2SandboxPlugin
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded");
         }
 
+        private HS2SandboxPlugin.PoseBrowserNext.Ui.PoseBrowserNextWindow? _pbWindow;
+
+        /// <summary>The Pose Browser's per-frame work runs here, on the plugin class, so profilers that hook a plugin's
+        /// Update (BepInEx Profiler) can measure it.</summary>
+        private void Update() => _pbWindow?.Tick();
+
         private void Start()
         {
             HS2SandboxPlugin.PoseBrowserNext.Integration.NgwPoseButtonPatch.TryApply(new HarmonyLib.Harmony(PluginGuid + ".ngw"));
@@ -31,7 +37,8 @@ namespace HS2SandboxPlugin
 
             var gui = gameObject.AddComponent<SandboxGUI>();
             gameObject.AddComponent<HS2SandboxPlugin.PoseBrowserNext.Ui.KitPreviewWindow>();
-            gui.RegisterWindow(SandboxWindowKeys.PoseBrowser, gameObject.AddComponent<HS2SandboxPlugin.PoseBrowserNext.Ui.PoseBrowserNextWindow>(), initialVisible: false);
+            _pbWindow = gameObject.AddComponent<HS2SandboxPlugin.PoseBrowserNext.Ui.PoseBrowserNextWindow>();
+            gui.RegisterWindow(SandboxWindowKeys.PoseBrowser, _pbWindow, initialVisible: false);
             HS2SandboxPlugin.PoseBrowserNext.PoseBrowserNextApi.Gui = gui;
 
             _icon = ToolbarIconLoader.LoadPng("pose-icon.png");

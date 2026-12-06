@@ -27,7 +27,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Integration
     {
         private bool _busy;
 
-        private void Update()
+        /// <summary>Called from the plugin's <c>Update</c> (see <see cref="Ui.PoseBrowserNextWindow.Tick"/>).</summary>
+        internal void Tick()
         {
             if (PoseBrowserNextConfig.SkeletonDump == null || !PoseBrowserNextConfig.SkeletonDump.Value || _busy) return;
             bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);

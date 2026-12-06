@@ -144,7 +144,9 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         internal List<string> GetAllLibraryTagNames() => C?.AllKnownTags().ToList() ?? new List<string>();
 
-        private void Update()
+        /// <summary>Per-frame work, called from the plugin's own <c>Update</c> (not a Unity message here): profilers such as
+        /// the BepInEx Profiler only hook <c>Update</c> on the plugin class, so the Pose Browser's frame time shows up there.</summary>
+        internal void Tick()
         {
             if (!_started) return;
             C.Tick(isVisible);
