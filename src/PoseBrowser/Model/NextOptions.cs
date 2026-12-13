@@ -16,6 +16,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
         public float X = 160f, Y = 90f, W = 1100f, H = 760f;
         public int InspectorTab;
         public bool ApplyRelPositions = true, ApplyRelHeights = true, ApplyRelScales;
+        /// <summary>A group without saved layout puts characters back to their own arrangement (see ArrangementMemory).</summary>
+        public bool ApplyRelReturn = true;
         public bool StashFloating;
         public float StashX = 200f, StashY = 200f, StashW = 280f, StashH = 380f;
         public bool FolderSectionOpen = true;
@@ -45,6 +47,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
             B("applyRelPositions", ApplyRelPositions);
             B("applyRelHeights", ApplyRelHeights);
             B("applyRelScales", ApplyRelScales);
+            B("applyRelReturn", ApplyRelReturn);
             B("stashFloating", StashFloating);
             N("stashX", StashX);
             N("stashY", StashY);
@@ -83,6 +86,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Model
             o.ApplyRelPositions = MiniJson.GetBool(d, "applyRelPositions", true);
             o.ApplyRelHeights = MiniJson.GetBool(d, "applyRelHeights", true);
             o.ApplyRelScales = MiniJson.GetBool(d, "applyRelScales");
+            o.ApplyRelReturn = MiniJson.GetBool(d, "applyRelReturn", true);
             o.StashFloating = MiniJson.GetBool(d, "stashFloating");
             o.StashX = F("stashX", o.StashX);
             o.StashY = F("stashY", o.StashY);

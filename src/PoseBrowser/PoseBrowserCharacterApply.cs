@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Studio;
+using HS2SandboxPlugin.PoseBrowserNext.Model;
+using HS2SandboxPlugin.PoseBrowserNext.Model.Suggest;
 using UnityEngine;
 
 namespace HS2SandboxPlugin
@@ -287,7 +289,8 @@ namespace HS2SandboxPlugin
             IList<OCIChar> studioSelection,
             string poseRootPath,
             bool adjustForBodyHeight = false,
-            bool adjustForObjectScale = false)
+            bool adjustForObjectScale = false,
+            ArrangementMemory? arrangement = null)
         {
             if ((group.MemberRelativeOffsets.Count == 0 && group.MemberRelativeRotations.Count == 0) ||
                 poses.Count == 0)
@@ -298,6 +301,9 @@ namespace HS2SandboxPlugin
                 return 0;
 
             OCIChar anchorChar = plan[0].Characters[0];
+            // the anchor stays put; if a previous group layout moved it, it first goes back to its own arrangement
+            if (arrangement != null)
+                ReturnToOwnArrangement(arrangement, plan[0].Characters);
             bool haveAnchorPos = PoseDataService.TryGetCharacterWorldPosition(anchorChar, out Vector3 anchorPos);
             bool haveAnchorRot = PoseDataService.TryGetCharacterWorldRotation(anchorChar, out Quaternion anchorRot);
 
@@ -328,17 +334,30 @@ namespace HS2SandboxPlugin
                     continue;
 
                 string rel = PoseGroupDatabase.NormalizeMemberPath(pose.RelativePath(poseRootPath));
-                if (string.IsNullOrEmpty(rel))
-                    continue;
-
-                bool hasOffset = group.MemberRelativeOffsets.TryGetValue(rel, out Vector3 localOffset);
-                bool hasStoredRotation = group.MemberRelativeRotations.TryGetValue(rel, out Quaternion relativeRot);
+                bool hasOffset = false, hasStoredRotation = false;
+                Vector3 localOffset = Vector3.zero;
+                Quaternion relativeRot = Quaternion.identity;
+                if (!string.IsNullOrEmpty(rel))
+                {
+                    hasOffset = group.MemberRelativeOffsets.TryGetValue(rel, out localOffset);
+                    hasStoredRotation = group.MemberRelativeRotations.TryGetValue(rel, out relativeRot);
+                }
                 if (!hasOffset && !hasStoredRotation)
+                {
+                    // a member without saved layout: back to the own arrangement instead of the previous group's place
+                    if (arrangement != null)
+                        ReturnToOwnArrangement(arrangement, characters);
                     continue;
+                }
 
                 foreach (var character in characters)
                 {
                     bool applied = false;
+                    int arrKey = 0;
+                    Placement before = default;
+                    bool remember = arrangement != null && TryGetPlacement(character, out arrKey, out before);
+                    if (remember)
+                        arrangement!.BeforeLayoutMove(arrKey, before);
                     if (haveAnchorPos && hasOffset)
                     {
                         Vector3 offset = localOffset;
@@ -383,10 +402,41 @@ namespace HS2SandboxPlugin
 
                     if (applied)
                         moved++;
+                    if (remember && TryGetPlacement(character, out _, out Placement placed))
+                        arrangement!.AfterLayoutMove(arrKey, placed);
                 }
             }
 
             return moved;
+        }
+
+        /// <summary>
+        /// Group without saved layout: characters still standing where a group layout put them go back to their own
+        /// arrangement (see <see cref="ArrangementMemory"/>). Returns how many were moved.
+        /// </summary>
+        public static int ReturnToOwnArrangement(ArrangementMemory arrangement, IEnumerable<OCIChar> characters)
+        {
+            int moved = 0;
+            foreach (var character in characters)
+            {
+                if (!TryGetPlacement(character, out int key, out Placement cur)) continue;
+                if (!arrangement.TryTakeReturn(key, cur, out Placement own)) continue;
+                bool ok = PoseDataService.TrySetCharacterWorldPosition(character, new Vector3(own.Pos.X, own.Pos.Y, own.Pos.Z));
+                ok |= PoseDataService.TrySetCharacterWorldRotation(character, new Quaternion(own.Rot.X, own.Rot.Y, own.Rot.Z, own.Rot.W));
+                if (ok) moved++;
+            }
+            return moved;
+        }
+
+        private static bool TryGetPlacement(OCIChar character, out int key, out Placement placement)
+        {
+            placement = default;
+            key = 0;
+            if (character == null || !PoseDataService.TryGetDicKey(character, out key)) return false;
+            if (!PoseDataService.TryGetCharacterWorldPosition(character, out Vector3 p)) return false;
+            if (!PoseDataService.TryGetCharacterWorldRotation(character, out Quaternion r)) return false;
+            placement = new Placement(new V3(p.x, p.y, p.z), new Q(r.x, r.y, r.z, r.w));
+            return true;
         }
 
         internal static Vector3 RelativePositionOffset(Quaternion anchorRot, Vector3 anchorPos, Vector3 memberPos) =>

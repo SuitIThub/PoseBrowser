@@ -385,16 +385,23 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 #if HS2 || AI
             HeelzControlService.ApplyTagRulesForMultiApply(chars, poses);
 #endif
-            int moved = 0;
+            int moved = 0, returned = 0;
             bool rel = Options.ApplyRelPositions;
-            if (rel && layoutGroup != null && (layoutGroup.MemberRelativeOffsets.Count > 0 || layoutGroup.MemberRelativeRotations.Count > 0))
-                moved = PoseBrowserCharacterApply.ApplyGroupRelativePositions(layoutGroup, _characterConfig, poses, chars, PoseRoot,
-                    Options.ApplyRelHeights && rel, Options.ApplyRelScales && rel);
+            if (rel && layoutGroup != null)
+            {
+                if (GroupHasLayout(layoutGroup))
+                    moved = PoseBrowserCharacterApply.ApplyGroupRelativePositions(layoutGroup, _characterConfig, poses, chars, PoseRoot,
+                        Options.ApplyRelHeights, Options.ApplyRelScales, Options.ApplyRelReturn ? _arrangement : null);
+                else if (Options.ApplyRelReturn)
+                    returned = PoseBrowserCharacterApply.ReturnToOwnArrangement(_arrangement, chars);
+            }
             RecordHistoryAfterMulti(poses, chars);
             if (Filters.Current.Sort == SortMode.LastUsed) RebuildFacets();
             Message(moved > 0
                 ? $"Applied {applied} pose(s) to {chars.Count} character(s) with the saved group layout."
-                : $"Applied {applied} pose(s) to {chars.Count} character(s).");
+                : returned > 0
+                    ? $"Applied {applied} pose(s) to {chars.Count} character(s); {returned} back in their own arrangement (the group has no saved layout)."
+                    : $"Applied {applied} pose(s) to {chars.Count} character(s).");
         }
 
         public void ApplyGroup(string groupId) => ApplyPosesToCharacters(GroupMemberItems(groupId), groupId);
@@ -543,6 +550,54 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             _poseHistory.Redo(_dataService, sel, HistoryMaxEntries);
             HistoryChanged();
             ResetHeelz(sel);
+        }
+
+        /// <summary>The user's own arrangement while group layouts move characters (a group without layout returns to it).</summary>
+        private readonly ArrangementMemory _arrangement = new ArrangementMemory();
+
+        public bool CanMirror => _selectedChars.Count > 0;
+
+        /// <summary>Mirrors the FK/IK pose of the selected characters left ↔ right (one history step, undoable).</summary>
+        public void MirrorPose()
+        {
+            var sel = _dataService.GetSelectedCharacters().ToList();
+            if (sel.Count == 0) { Message("Select one or more characters in Studio to mirror."); return; }
+            const string label = "Mirrored";
+            bool record = !_thumbCapture.IsActive && !_poseHistory.IsSuppressed;
+            if (record)
+            {
+                try { _poseHistory.RecordBeforePoseApply(sel, label); }
+                catch (Exception ex) { SandboxServices.Log.LogWarning($"PoseBrowser: History capture skipped before mirror: {ex.Message}"); }
+            }
+            var done = new List<OCIChar>();
+            int skipped = 0;
+            foreach (var oci in sel)
+            {
+                try
+                {
+                    if (PosePartsService.Mirror(oci)) done.Add(oci);
+                    else skipped++;
+                }
+                catch (Exception ex)
+                {
+                    skipped++;
+                    SandboxServices.Log.LogWarning($"PoseBrowser: Could not mirror the pose: {ex}");
+                }
+            }
+            if (record && done.Count > 0)
+            {
+                try
+                {
+                    _poseHistory.RecordAfterPoseApply(done, label);
+                    _poseHistory.TrimAllTimelines(HistoryMaxEntries);
+                    HistoryChanged();
+                }
+                catch (Exception ex) { SandboxServices.Log.LogWarning($"PoseBrowser: History capture skipped after mirror: {ex.Message}"); }
+            }
+            if (skipped > 0)
+                Message(done.Count == 0
+                    ? "Mirror works on FK or IK poses: turn on FK or IK for the character first."
+                    : skipped + " character(s) without FK or IK were not mirrored.", warn: true);
         }
 
         public bool HistoryRestorePose = true, HistoryRestorePosition = true, HistoryRestoreRotation = true;

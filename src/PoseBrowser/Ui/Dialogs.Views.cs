@@ -291,6 +291,38 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             OpenCustom("Settings", 440, 640, DrawSettings);
         }
 
+        /// <summary>Settings → which FK/IK parts a pose loads; unchecked parts stay as the character has them.</summary>
+        private float DrawPosePartsSettings(float w, float y)
+        {
+            Widgets.Section(new Rect(0, y, w, Kit.S(18)), "POSE PARTS TO LOAD");
+            y += Kit.S(22);
+            Gfx.Text(new Rect(0, y, w, Kit.S(34)), "Unchecked parts are not loaded with any pose: they stay as the character has them (e.g. Chest off keeps the breasts on physics).", Wrap(), Kit.TextDim);
+            y += Kit.S(38);
+            PosePartsService.GetSkipMasks(out int fk, out int ik);
+            int nfk = DrawPartRow(w, ref y, "FK", PoseParts.Fk, fk);
+            int nik = DrawPartRow(w, ref y, "IK", PoseParts.Ik, ik);
+            if (nfk != fk || nik != ik) PosePartsService.SetSkipMasks(nfk, nik);
+            return y + Kit.S(6);
+        }
+
+        private static int DrawPartRow(float w, ref float y, string title, PosePart[] parts, int skip)
+        {
+            float lw = Kit.S(30), th = Kit.S(20);
+            Widgets.Label(new Rect(0, y, lw, th), title, dim: true, small: true);
+            int cols = w - lw >= Kit.S(330) ? 4 : 3;
+            float cw = (w - lw) / cols;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                var p = parts[i];
+                Rect cell = new Rect(lw + (i % cols) * cw, y + (i / cols) * (th + Kit.S(4)), cw - Kit.S(4), th);
+                bool load = (skip & p.Group) == 0;
+                bool v = Widgets.Toggle(cell, p.Label, load, tooltip: (load ? "Loaded with every pose" : "Not loaded: stays as the character has it") + " (" + title + " " + p.Label + ")");
+                if (v != load) skip = v ? skip & ~p.Group : skip | p.Group;
+            }
+            y += ((parts.Length + cols - 1) / cols) * (th + Kit.S(4)) + Kit.S(4);
+            return skip;
+        }
+
 #if HS2 || AI
         private float DrawSmartCaptureSettings(float w, float y, float rowH)
         {
@@ -400,6 +432,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                     Widgets.Label(new Rect(Kit.S(174), y, w - Kit.S(174), Kit.S(18)), "Long side in px · larger is sharper, files get bigger · applies to new captures", dim: true, small: true);
                     y += Kit.S(22);
                 }
+                y = DrawPosePartsSettings(w, y);
 
                 Widgets.Section(new Rect(0, y, w, Kit.S(18)), "PLUGINS");
                 y += Kit.S(22);

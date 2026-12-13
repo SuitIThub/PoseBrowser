@@ -288,12 +288,17 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             bool nh = Widgets.Toggle(new Rect(Kit.S(16), y, w - Kit.S(16), Kit.S(20)), "Adjust for body height", o.ApplyRelHeights, o.ApplyRelPositions);
             y += Kit.S(22);
             bool ns = Widgets.Toggle(new Rect(Kit.S(16), y, w - Kit.S(16), Kit.S(20)), "Adjust for object scale", o.ApplyRelScales, o.ApplyRelPositions);
+            y += Kit.S(22);
+            bool nr = Widgets.Toggle(new Rect(Kit.S(16), y, w - Kit.S(16), Kit.S(20)), "No layout: back to own arrangement", o.ApplyRelReturn, o.ApplyRelPositions,
+                "A group without saved positions puts the characters back where they stood before a group layout moved them " +
+                "(characters you moved yourself since stay where they are)");
             y += Kit.S(24);
-            if (np != o.ApplyRelPositions || nh != o.ApplyRelHeights || ns != o.ApplyRelScales)
+            if (np != o.ApplyRelPositions || nh != o.ApplyRelHeights || ns != o.ApplyRelScales || nr != o.ApplyRelReturn)
             {
                 o.ApplyRelPositions = np;
                 o.ApplyRelHeights = nh;
                 o.ApplyRelScales = ns;
+                o.ApplyRelReturn = nr;
                 C.SaveOptions();
             }
             bool canSave = C.CanSaveGroupPositions(g, out string? why);

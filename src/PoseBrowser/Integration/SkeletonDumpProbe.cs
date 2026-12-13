@@ -79,7 +79,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Integration
                 var data = HS2SandboxPlugin.PoseBrowserNext.Model.Suggest.PoseData.TryReadFile(full, out var header);
                 if (item == null || data == null || header.Sex != (female ? 1 : 0)) continue;
                 bool ok;
-                try { ok = service.ApplyPose(item, oci); }
+                try { ok = service.ApplyPose(item, oci, usePartFilter: false); }
                 catch (Exception ex) { SandboxServices.Log.LogWarning("PB-DUMP probe apply failed " + rel + ": " + ex.Message); ok = false; }
                 if (!ok) continue;
                 for (int i = 0; i < 4; i++) yield return null;

@@ -189,6 +189,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             if (Down(PoseBrowserConfig.HotkeyToggleFavorite)) C.ToggleFavoriteCurrent();
             if (Down(PoseBrowserConfig.HotkeyCaptureCurrent)) C.CaptureCurrentPose();
             if (Down(PoseBrowserConfig.HotkeyApplySelected)) C.ApplySelectedPoses();
+            if (Down(PoseBrowserConfig.HotkeyMirrorPose)) C.MirrorPose();
             if (Down(PoseBrowserConfig.HotkeyOpenCapture))
             {
                 SetMinimized(false);
@@ -370,7 +371,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             Icons.Draw(new Rect(titleR.x, r.center.y - Kit.S(9), Kit.S(18), Kit.S(18)), "images", Kit.Accent);
             Gfx.Text(new Rect(titleR.x + Kit.S(24), r.y, Kit.S(60), h), "Poses", Kit.Title, Kit.Text);
 
-            // middle: character tabs (p1), undo/redo (p2), column toggles (p3) — overflow into the menu
+            // middle: character tabs (p1), mirror | undo/redo (p2), column toggles (p3) — overflow into the menu
             float x0 = titleR.x + Kit.S(84), x1 = rightEdge - Kit.S(6);
             _headerItems.Clear();
             _headerTabKeys.Clear();
@@ -381,6 +382,8 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 _headerItems.Add(new OverflowItem("tab", Widgets.ChipWidth(tabs[i].Label, null) + Kit.S(6), 1));
                 _headerTabKeys.Add(tabs[i].Name);
             }
+            float sepW = Kit.S(9); // gap with a divider between the mirror button and undo
+            _headerItems.Add(new OverflowItem("mirror", icon + sepW, 2));
             _headerItems.Add(new OverflowItem("undo", icon, 2));
             _headerItems.Add(new OverflowItem("redo", icon, 2));
             _headerItems.Add(new OverflowItem("left", icon, 3));
@@ -416,11 +419,20 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
             for (int i = _headerItems.Count - 1; i >= tabs.Count; i--)
             {
                 if (!visible.Contains(i)) continue;
+                if (_headerItems[i].Id == "mirror")
+                {
+                    rx -= sepW;
+                    if (Event.current.type == EventType.Repaint)
+                        Gfx.Line(new Rect(rx + sepW * 0.5f - Kit.S(1), r.center.y - icon * 0.35f, 1, icon * 0.7f), Kit.Border);
+                }
                 rx -= icon;
                 Rect ir = new Rect(rx, r.center.y - icon * 0.5f, icon, icon);
                 rx -= Kit.S(2);
                 switch (_headerItems[i].Id)
                 {
+                    case "mirror":
+                        if (Widgets.IconButton(ir, "flip-horizontal-2", "Mirror pose (selected characters): left and right swap", enabled: C.CanMirror)) C.MirrorPose();
+                        break;
                     case "undo":
                         if (Widgets.IconButton(ir, "undo-2", "Undo pose change (selected characters)", enabled: C.CanUndo)) C.Undo();
                         break;
@@ -445,6 +457,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 }
                 switch (_headerItems[i].Id)
                 {
+                    case "mirror": _overflowMenuItems.Add(new MenuItem("Mirror pose", "flip-horizontal-2", C.MirrorPose, C.CanMirror)); break;
                     case "undo": _overflowMenuItems.Add(new MenuItem("Undo", "undo-2", C.Undo, C.CanUndo)); break;
                     case "redo": _overflowMenuItems.Add(new MenuItem("Redo", "redo-2", C.Redo, C.CanRedo)); break;
                     case "left": _overflowMenuItems.Add(new MenuItem(C.Options.LeftCollapsed ? "Show filters" : "Hide filters", "panel-left", () => { C.Options.LeftCollapsed = !C.Options.LeftCollapsed; C.SaveOptions(); })); break;

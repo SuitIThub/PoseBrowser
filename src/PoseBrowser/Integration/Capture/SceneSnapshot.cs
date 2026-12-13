@@ -139,7 +139,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Integration.Capture
                 case RestoreStep.ApplySavedPoses:
                     foreach (var c in _chars)
                         if (c.PoseFile != null)
-                            Safe(() => ds.ApplyPose(new PoseGridItem { FilePath = c.PoseFile, IsPng = false, DataPosition = 0 }, c.Oci));
+                            Safe(() => ds.ApplyPose(new PoseGridItem { FilePath = c.PoseFile, IsPng = false, DataPosition = 0 }, c.Oci, usePartFilter: false));
                     break;
                 case RestoreStep.RestoreTransforms:
                     foreach (var c in _chars)

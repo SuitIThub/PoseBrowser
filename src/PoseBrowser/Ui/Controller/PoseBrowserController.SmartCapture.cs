@@ -520,15 +520,21 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
 
         /// <summary>Same as applying a group to exactly these characters (poses, heels rules, saved layout), without
         /// history, last-used or messages.</summary>
+        private readonly Model.ArrangementMemory _captureArrangement = new Model.ArrangementMemory();
+
         private int ApplyGroupForCapture(string groupId, List<PoseGridItem> items, List<OCIChar> chars)
         {
             int applied = PoseBrowserCharacterApply.ApplyPosesToSelectedCharacters(_dataService, _characterConfig, items, chars);
             HeelzControlService.ApplyTagRulesForMultiApply(chars, items);
             var group = _groupDb.TryGetGroup(groupId);
             bool rel = Options.ApplyRelPositions;
-            if (rel && group != null && (group.MemberRelativeOffsets.Count > 0 || group.MemberRelativeRotations.Count > 0))
+            // own memory: the capture session moves characters too, and a group without layout must not be shot
+            // where the previous captured group put them (the scene is restored afterwards anyway)
+            if (rel && group != null && GroupHasLayout(group))
                 PoseBrowserCharacterApply.ApplyGroupRelativePositions(group, _characterConfig, items, chars, PoseRoot,
-                    Options.ApplyRelHeights && rel, Options.ApplyRelScales && rel);
+                    Options.ApplyRelHeights, Options.ApplyRelScales, Options.ApplyRelReturn ? _captureArrangement : null);
+            else if (rel && group != null && Options.ApplyRelReturn)
+                PoseBrowserCharacterApply.ReturnToOwnArrangement(_captureArrangement, chars);
             return applied;
         }
 

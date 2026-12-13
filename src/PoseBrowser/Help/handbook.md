@@ -6,7 +6,7 @@ Open it with the **mannequin button** in Studio's left toolbar. The window remem
 ![overview.jpg]
 1. **Title** — drag the header to move the window; drag any edge or corner to resize it.
 2. **Character tabs** — the characters currently selected in Studio. The highlighted tab is the character whose filter set is shown (see Search & filters).
-3. **Window buttons** — undo / redo the last pose change, show or hide the filter and inspector columns, this handbook (?), minimize to the floating logo, the main menu (…), close.
+3. **Window buttons** — mirror the pose of the selected characters (left and right swap), undo / redo the last pose change, show or hide the filter and inspector columns, this handbook (?), minimize to the floating logo, the main menu (…), close.
 4. **Filter column** — search, presets, tag filters, view options and the folder tree.
 5. **Gallery bar** — number of poses in view, save a new pose, select all / invert / none, previous / next pose, zoom.
 6. **Gallery** — the poses in view, in their real image format. Group cards hold several poses.
@@ -100,6 +100,8 @@ With several poses (or a group) selected, **Apply to characters** distributes th
 - **Heels**: the Heelz rules on the Plugins tab can switch heels off or on by pose tag (for example off for *Sitting*).
 - The animation is stopped (speed 0) after applying when that option is on, so the pose stays exactly as saved.
 - Every change is recorded in the **History** and can be undone.
+- **Mirror**: the button left of undo / redo in the window header mirrors the current pose of the selected characters — left and right swap (FK and IK, the hand switches and hand shapes). It works on FK or IK poses, not on a running animation, and can be undone.
+- Parts unchecked in Settings → *Pose parts to load* are never loaded (for example *Chest*, so the breasts stay on physics).
 
 # inspector | Inspector: Selection
 The Selection tab shows what you selected in the gallery: one pose, several poses or a group.
@@ -211,7 +213,7 @@ A group keeps poses together that belong together — a couple, a scene with thr
 3. **Open / close** the group to see its members.
 4. **Member images** — each member's own pose, the partners shown as see-through silhouettes.
 5. **Apply group to characters** — puts every member pose on the selected characters (by Male / Female tag and the Chars list).
-6. **Layout** — *Save positions* stores how the characters stand relative to the first pose; *Restore saved positions* puts them back when applying, optionally adjusted for body height and object scale.
+6. **Layout** — *Save positions* stores how the characters stand relative to the first pose; *Restore saved positions* puts them back when applying, optionally adjusted for body height and object scale. *No layout: back to own arrangement* — a group without saved positions puts the characters back where they stood before a group layout moved them, instead of leaving them where the previous group put them. Characters you moved yourself in between keep their place.
 7. **Group tags** — count for every member.
 8. **Capture** — group image plus one image per member (Smart Capture).
 
@@ -329,6 +331,7 @@ Every action can get a hotkey — none is set by default. Set them in the **Conf
 - **Focus search** — cursor into the search field.
 - **Toggle tag review** — the tag-suggestion review.
 - **Apply selected poses** — the selection onto the selected characters.
+- **Mirror pose** — mirror the pose of the selected characters (left and right swap).
 - **Toggle undocked pose stash** — the floating stash window.
 - **Toggle Heelz Control window** — opens the browser on the Plugins tab with Heelz; press again to close it.
 
@@ -346,6 +349,9 @@ Main menu → **Settings…**
 - **History per character** — how many entries are kept.
 - **Auto-capture delay** — the wait per Smart Capture shot (recommended 1.5 s).
 - **Thumbnail resolution** — long side of the images Smart Capture saves (256–1024 px, default 512). Larger images stay sharp on big screens and high UI scales, but each pose file gets bigger. Existing images keep their size until they are captured again.
+
+## Pose parts to load
+One switch per FK part (Body, Neck, Chest, Right hand, Left hand, Hair, Skirt) and IK part (Body, Right arm, Left arm, Right leg, Left leg). An unchecked part is not loaded with any pose: it keeps the state the character has — its on/off switch and its bone values. Example: uncheck **FK Chest** and the breasts stay on physics, whatever the pose has saved. Undo and history entries always restore the complete state.
 
 ![settings3.jpg]
 ## Plugins

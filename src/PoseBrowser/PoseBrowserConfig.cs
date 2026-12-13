@@ -45,6 +45,7 @@ namespace HS2SandboxPlugin
         public static ConfigEntry<KeyboardShortcut>? HotkeyFocusSearch;
         public static ConfigEntry<KeyboardShortcut>? HotkeyToggleReview;
         public static ConfigEntry<KeyboardShortcut>? HotkeyApplySelected;
+        public static ConfigEntry<KeyboardShortcut>? HotkeyMirrorPose;
 
         public static void Register(ConfigFile cfg)
         {
@@ -197,6 +198,7 @@ namespace HS2SandboxPlugin
             HotkeyFocusSearch = Hk("Focus search", "Put the cursor into the search field.");
             HotkeyToggleReview = Hk("Toggle tag review", "Show or hide the tag-suggestion review.");
             HotkeyApplySelected = Hk("Apply selected poses", "Apply the selected pose(s) or group to the selected characters.");
+            HotkeyMirrorPose = Hk("Mirror pose", "Mirror the pose of the selected characters (left and right swap).");
         }
     }
 }

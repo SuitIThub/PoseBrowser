@@ -937,7 +937,9 @@ namespace HS2SandboxPlugin
             }
         }
 
-        public bool ApplyPose(PoseGridItem item, OCIChar ociChar)
+        /// <param name="usePartFilter">Leave the FK/IK parts unchecked in Settings → Pose parts as they are (on for every
+        /// pose the user applies; off when restoring a saved state).</param>
+        public bool ApplyPose(PoseGridItem item, OCIChar ociChar, bool usePartFilter = true)
         {
             try
             {
@@ -957,6 +959,8 @@ namespace HS2SandboxPlugin
 
                 _setExHookValue?.Invoke(item.FilePath, ociChar);
                 fileInfo.Load(br, version);
+                if (usePartFilter)
+                    PosePartsService.ApplyLoadFilter(fileInfo, ociChar);
 #if KKS || KK
                 bool hadGuidePos = TryGetCharacterWorldPosition(ociChar, out Vector3 guidePosBefore);
 #endif

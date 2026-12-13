@@ -24,6 +24,7 @@ namespace HS2SandboxPlugin.PoseBrowserNext
         public static ConfigEntry<string>? SmartCaptureFormat;
         public static ConfigEntry<float>? SmartCaptureZoom;
         public static ConfigEntry<bool>? CheckForUpdates;
+        public static ConfigEntry<string>? SkippedPoseParts;
 
         /// <summary>Values of <see cref="SmartCaptureFormat"/>, in the order the dialogs show them.</summary>
         public static readonly string[] FormatNames = { "Auto", "16:9", "1:1", "9:16" };
@@ -53,6 +54,10 @@ namespace HS2SandboxPlugin.PoseBrowserNext
                 "Japanese/Chinese pose and folder names are translated through XUnity AutoTranslator (online, like its game texts) and cached.");
             ShowTranslatedNames = cfg.Bind("Pose Browser Next / Translation", "Show translated names", true,
                 "Show the English translation instead of the original name (the original stays in the tooltip and inspector).");
+            SkippedPoseParts = cfg.Bind("Pose Browser Next / Pose parts", "Parts not loaded", "",
+                "FK/IK parts that applying a pose leaves as they are, comma separated, e.g. \"FK:Chest, IK:Left arm\". " +
+                "FK: Body, Neck, Chest, Right hand, Left hand, Hair, Skirt. IK: Body, Right arm, Left arm, Right leg, Left leg. " +
+                "Editable in Pose Browser → Settings.");
             const string sc = "Pose Browser Next / Smart capture";
             SmartCaptureSideAngle = cfg.Bind(sc, "Side angle", 30f,
                 new ConfigDescription("Degrees the automatic camera turns away from straight-on to the anchor (positive: the side that shows the face, negative: the other side, 180: from behind).",

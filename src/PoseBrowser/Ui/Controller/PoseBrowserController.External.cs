@@ -53,7 +53,10 @@ namespace HS2SandboxPlugin.PoseBrowserNext.Ui
                 foreach (var p in members) _tagDb.ApplyToItem(p);
                 int applied = PoseBrowserCharacterApply.ApplyPosesToSelectedCharacters(_dataService, _characterConfig, members, characters, p => _tagDb.RecordLastUsed(p));
                 if (Options.ApplyRelPositions && GroupHasLayout(g))
-                    PoseBrowserCharacterApply.ApplyGroupRelativePositions(g, _characterConfig, members, characters, PoseRoot, Options.ApplyRelHeights, Options.ApplyRelScales);
+                    PoseBrowserCharacterApply.ApplyGroupRelativePositions(g, _characterConfig, members, characters, PoseRoot, Options.ApplyRelHeights, Options.ApplyRelScales,
+                        Options.ApplyRelReturn ? _arrangement : null);
+                else if (Options.ApplyRelPositions && Options.ApplyRelReturn)
+                    PoseBrowserCharacterApply.ReturnToOwnArrangement(_arrangement, characters);
                 return applied > 0;
             }
             if (!_dataService.GetSelectedCharacters().Any()) return false;
